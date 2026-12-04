@@ -81,13 +81,13 @@ configure_aliyun_sources() {
     echo "--> Configuring Aliyun Ubuntu 24.04 APT sources (${DEB822_FILE})..."
     mkdir -p "$(dirname "$DEB822_FILE")"
     cat > "$DEB822_FILE" <<EOF
-Types: deb
+Types: deb deb-src
 URIs: http://${MIRROR_HOST}/ubuntu/
 Suites: ${CODENAME} ${CODENAME}-updates ${CODENAME}-backports
 Components: main universe restricted multiverse
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 
-Types: deb
+Types: deb deb-src
 URIs: http://${MIRROR_HOST}/ubuntu/
 Suites: ${CODENAME}-security
 Components: main universe restricted multiverse

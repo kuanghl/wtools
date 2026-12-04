@@ -5,6 +5,36 @@
 1. docker 构建
 
 ```sh
+# 创建密钥存放目录
+sudo install -m 0755 -d /etc/apt/keyrings
+
+# 下载并导入阿里云 Docker GPG 密钥
+curl -fsSL https://mirrors.aliyun.com/docker-ce/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+sudo chmod a+r /etc/apt/keyrings/docker.gpg
+
+# 添加阿里云 Docker CE 软件源
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://mirrors.aliyun.com/docker-ce/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+# 安装 docker 环境
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+# 启动 Docker 并设置开机自启
+sudo systemctl start docker
+sudo systemctl enable docker
+
+# 验证版本
+docker --version
+docker compose version
+
+# 将当前用户加入 docker 组
+sudo usermod -aG docker $USER
+newgrp docker
+id -nG
+
+# 运行测试容器
+sudo docker run hello-world
+
 # docker 使用国内镜像源
 sudo mkdir -p /etc/docker
 sudo tee /etc/docker/daemon.json <<-'EOF'

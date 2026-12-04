@@ -45,6 +45,9 @@ bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp -x $(nproc) --local-dir /models
 # Qwen3.5-35B-A3B-w8a8-mtp
 bash msd.sh Eco-Tech/Qwen3.5-35B-A3B-w8a8-mtp -x $(nproc) --local-dir /models/Qwen3.5-35B-A3B-w8a8-mtp
 
+# Qwen4-35B-A3B
+bash msd.sh Qwen/Qwen4-35B-A3B -x $(nproc) --local-dir /models/Qwen4-35B-A3B
+
 # MiniMax-H3 FL2VA/Ref2VA
 bash msd.sh MiniMax/MiniMax-H3 \
   --include 'model_index.json' 'modular_model_index.json' '.gitattributes' 'LICENSE' 'README.md' \

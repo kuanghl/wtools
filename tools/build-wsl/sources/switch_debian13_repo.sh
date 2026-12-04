@@ -83,16 +83,16 @@ configure_aliyun_sources() {
     echo "--> Configuring Aliyun Debian 13 APT sources (${DEB822_FILE})..."
     mkdir -p "$(dirname "$DEB822_FILE")"
     cat > "$DEB822_FILE" <<EOF
-Types: deb
+Types: deb deb-src
 URIs: http://${MIRROR_HOST}/debian
 Suites: ${CODENAME} ${CODENAME}-updates ${CODENAME}-backports
-Components: main
+Components: main contrib non-free non-free-firmware
 Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
-Types: deb
+Types: deb deb-src
 URIs: http://${MIRROR_HOST}/debian-security
 Suites: ${CODENAME}-security
-Components: main
+Components: main contrib non-free non-free-firmware
 Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 EOF
     echo "    APT sources configured."

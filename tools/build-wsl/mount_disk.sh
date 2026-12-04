@@ -1,9 +1,63 @@
 #!/bin/bash
-
-# ==========================================
-# Linux Universal Disk Mount and Format Script
-# (Cross-platform + Idempotent + Logging)
-# ==========================================
+# ==============================================================================
+# mount_disk.sh  —  Linux universal disk scan / format / mount helper (v1)
+# Supports: any systemd-free Linux with util-linux (lsblk/blkid/findmnt/mount)
+#           and mkfs.ext4 / mkfs.xfs; fdisk optional (scan degrades gracefully)
+#
+# Key design goals (v1):
+#   1. Three subcommands over one tool — --scan / --format / --mount — so
+#      discovery, preparation and persistence are done by the same script with
+#      the same logging and the same safety checks.
+#   2. --mount is IDEMPOTENT by design. Before touching anything it inspects
+#      four states in order:
+#        (a) device already mounted at the same point  -> no-op (warn only)
+#        (b) device mounted at a DIFFERENT point        -> refuse (no surprise
+#            service disruption)
+#        (c) target mountpoint occupied by other device -> refuse
+#        (d) fstab already has a record for this UUID:
+#              same mountpoint  -> just mount, don't duplicate the line
+#              different point  -> refuse, force manual resolution
+#      Only when all four clear does it write anything.
+#   3. fstab is written with UUID=, never the kernel device name, because
+#      /dev/sdX ordering is not stable across reboots or hotplug. The fs type
+#      comes from blkid, so LVM / mapper devices work unchanged.
+#   4. --mount is transactional: /etc/fstab is backed up to
+#      /etc/fstab.bak.<timestamp> BEFORE editing, and if `mount -a` fails the
+#      backup is restored automatically. `nofail,noatime` are used so a missing
+#      disk cannot block boot and read-atime churn is avoided.
+#   5. --format is DESTRUCTIVE and therefore gated: refuses non-block devices,
+#      refuses currently-mounted devices, and requires the literal string "YES"
+#      typed at a prompt. The answer is logged so there is an audit trail of
+#      who confirmed the wipe and when.
+#   6. Unified logging: every INFO/WARN/ERROR goes to both the terminal (with
+#      color) and /var/log/mount_disk.log (with timestamp), so an operator
+#      watching live and an auditor reading afterwards see the same record.
+#   7. Strict mode (set -e) + per-step guards; unknown args and empty arg lists
+#      fall back to --help instead of doing something surprising.
+#
+# Destructiveness notice:
+#   --scan   read-only (lsblk / fdisk -l).
+#   --mount  additive but persistent: appends ONE line to /etc/fstab, after
+#            backup; rolls back on mount failure. Does not delete data.
+#   --format WIPES the target device. This is the only destructive path and it
+#            is guarded by an explicit YES prompt. Use --scan first.
+#
+# Usage:
+#   chmod +x mount_disk.sh
+#   sudo ./mount_disk.sh --scan
+#   sudo ./mount_disk.sh --format /dev/sdb ext4 data-disk
+#   sudo ./mount_disk.sh --mount  /dev/sdb1 /data1
+#   sudo ./mount_disk.sh --mount  /dev/mapper/vg0-lv_home /mnt/data1-sda
+#   sudo ./mount_disk.sh --help
+#
+# Typical flow:
+#   sudo ./mount_disk.sh --scan                       # find the disk
+#   sudo ./mount_disk.sh --format /dev/sdb ext4 data  # wipe + make fs
+#   sudo ./mount_disk.sh --mount  /dev/sdb1 /data1    # mount + persist
+#   # re-running --mount on the same pair is a safe no-op
+#
+# Log file: /var/log/mount_disk.log
+# ==============================================================================
 
 set -e
 

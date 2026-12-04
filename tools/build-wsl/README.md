@@ -92,6 +92,7 @@ aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/free
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/almalinux/10.2/isos/x86_64_v2/AlmaLinux-10.2-x86_64_v2-minimal.iso"
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/nixos-images/nixos-26.05/latest-nixos-minimal-x86_64-linux.iso"
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/alpine/v3.24/releases/x86_64/alpine-extended-3.24.4-x86_64.iso"
+aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/linuxmint-cd/hwe/linuxmint-22.3-xfce-64bit-hwe-7.0.iso"
 
 # 安装webkvm: https://github.com/Slaker19/webkvm.git
 curl -fsSL https://raw.githubusercontent.com/Slaker19/webkvm/main/scripts/install-webkvm.sh | sudo WEBKVM_PORT=18090 bash
@@ -115,6 +116,7 @@ make install-systemd
 # webkvm 安装和使用虚拟机
 # "server.port": 18090, 端口号设置
 # "server.bind_addr": "0.0.0.0", 监听所有网卡
+echo 'WEBKVM_ALLOW_INSECURE_HTTP=1' | sudo tee /etc/default/webkvm > /dev/null
 sudo nano /opt/webkvm/config.json   # Ctrl + O 保存 --> Enter 确认文件名 --> Ctrl + X退出 
 sudo ufw allow 18090/tcp
 sudo systemctl status webkvm
@@ -124,6 +126,9 @@ sudo journalctl -u webkvm -f
 sudo cat /opt/webkvm/admin-password.initial     # 查看密码
 http://192.168.4.171:18090                      # 浏览器上打开webkvm，重设密码为 semptian1Q2w3e
 http://192.168.4.171:18090/#/vms                # 虚拟机
+
+# 回滚成只监听 loopback（比如以后上了 Caddy/TLS）
+sudo rm /etc/default/webkvm && sudo systemctl restart webkvm
 
 # 创建虚拟机
 # Storage --> Storage Pools --> Create Pool -->  /opt/webkvm/pools/webkvm-isos/     放置系统*.iso镜像

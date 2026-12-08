@@ -1,5 +1,6 @@
 # 系统环境构建
 
+[TOC]
 ## docker 构建和使用
 
 - [docker 构建和使用参考](./docker/README.md)
@@ -9,6 +10,34 @@
 - [build ubuntu24.04 docker images](./docker/Dockerfile.ubuntu24.04)
 - [build debian13 docker images](./docker/Dockerfile.debian13)
 
+## enable wsl for Windows 10
+
+```sh
+# How to install Linux on Windows with WSL：https://learn.microsoft.com/en-us/windows/wsl/install
+# Manual installation steps for older versions of WSL：https://learn.microsoft.com/en-us/windows/wsl/install-manual
+
+# To support WSL2:
+# - For x64 systems: Version 1903 or later, with Build 18362.1049 or later.
+# - For ARM64 systems: Version 2004 or later, with Build 19041 or later.
+
+# You must be running Windows 10 version 2004 and higher (Build 19041 and higher) or Windows 11 to use the commands below.
+wsl --install
+wsl --update 
+wsl --list --online
+wsl --install -d [Distro]
+
+# Windows 10 version 2004 lower (Build 19041 lower)
+# Step 1 - Enable the Windows Subsystem for Linux
+# Open PowerShell as Administrator (Start menu > PowerShell > right-click > Run as Administrator) and enter this command:
+dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+# Step 2 - Enable Virtual Machine feature, then restart your machine to complete the WSL install and update to WSL 2.
+dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+# Step 3 - Download the Linux kernel update package, then double clicks "wsl_update_x64.msi"
+https://wslstorestorage.blob.core.windows.net/wslblob/wsl_update_x64.msi
+# Step 4 - Set WSL 2 as your default version
+wsl --set-default-version 2
+# Step 5 - Install your Linux distribution of choice, gogogo...
+```
 ## wsl 构建和使用
 
 - [build centos7.9 wsl rootfs](./build-wsl-centos7.9.sh)
@@ -16,10 +45,18 @@
 - [build ubuntu20.04 wsl rootfs](./build-wsl-ubuntu20.04.sh)
 - [build ubuntu24.04 wsl rootfs](./build-wsl-ubuntu24.04.sh)
 - [build debian13 wsl rootfs](./build-wsl-debian13.sh)
-- [build omarchy4.0.6 wsl rootfs](./build-wsl-omarchy4.0.6.sh)
 - [build anolis7.9 wsl rootfs](./build-wsl-anolis7.9.sh)
+- [build anolis23.5 wsl rootfs](./build-wsl-anolis23.5.sh)
+- [build openEuler24.03 wsl rootfs](./build-wsl-openeuler24.03.sh)
+- [build rocky10.3 wsl rootfs](./build-wsl-rocky10.3.sh)
+- [build fedora45 wsl rootfs](./build-wsl-fedora45.sh)
+- [build almalinux10.3 wsl rootfs](./build-wsl-almalinux10.3.sh)
+- [build alpine3.24 wsl rootfs](./build-wsl-alpine3.24.sh)
 
 > anolis7.9 基于官方 GA 的 RHCK qcow2 虚拟机镜像制作，WSL 实例名为 `Anolis7`（`Anolis7.exe`），yum 已换为阿里云 `anolis/7.9` 源。
+> anolis23.5 / openEuler24.03 / rocky10.3 / fedora45 / almalinux10.3 基于官方 cloud qcow2 镜像制作，软件源已换为阿里云；alpine3.24 使用官方 cloudinit 镜像，apk 源已换为阿里云。
+> 以上新脚本使用的发行版不在 Yuk7 wsldl 的 `icons.zip` 列表中，统一使用通用 `wsldl.exe`（实例名即 exe 文件名）。
+> AlmaLinux 10.2 已 retired 且国内镜像不再保留其软件源与 cloud 镜像，改用 10.3。
 
 ```sh
 # 下载.zip包
@@ -77,12 +114,12 @@ sudo apt install --only-upgrade coreutils
 
 # 下载系统镜像
 sudo apt install aria2
-aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-Minimal-2009.iso"
-aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso"
-aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/ubuntu-releases/20.04.6/ubuntu-20.04.6-live-server-amd64.iso"
+aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-Minimal-2009.iso"                  
+aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso"                    
+aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/ubuntu-releases/20.04.6/ubuntu-20.04.6-live-server-amd64.iso"                         
 # new
-aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.openanolis.cn/anolis/7.9/isos/GA/x86_64/AnolisOS-7.9-Minimal-x86_64-dvd.iso"
-aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.openanolis.cn/anolis/23.5/isos/GA/x86_64/AnolisOS-23.5-x86_64-dvd.iso"
+aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.openanolis.cn/anolis/7.9/isos/GA/x86_64/AnolisOS-7.9-Minimal-x86_64-dvd.iso"                    
+aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.openanolis.cn/anolis/23.5/isos/GA/x86_64/AnolisOS-23.5-x86_64-dvd.iso"                           
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/debian-cd/13.7.0/amd64/iso-dvd/debian-13.7.0-amd64-DVD-1.iso"
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/ubuntu-releases/24.04.5.1/ubuntu-24.04.5-live-server-amd64.iso"
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/openeuler/openEuler-24.03-LTS-SP4/ISO/x86_64/openEuler-24.03-LTS-SP4-x86_64-dvd.iso"

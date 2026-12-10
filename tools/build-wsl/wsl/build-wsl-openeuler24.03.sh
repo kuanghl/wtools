@@ -37,7 +37,7 @@ waitFile() {
 }
 
 # Create a work dir
-mkdir wsl
+mkdir -p wsl
 cd wsl
 
 # Download the openEuler image and Yuk7's WSLDL

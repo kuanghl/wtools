@@ -28,8 +28,8 @@ jobs:
       - name: Build
         run: |
           cd tools/build-wsl
-          chmod +x ./build-wsl-debian13.sh
-          ./build-wsl-debian13.sh
+          chmod +x ./wsl/build-wsl-debian13.sh
+          ./wsl/build-wsl-debian13.sh
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7

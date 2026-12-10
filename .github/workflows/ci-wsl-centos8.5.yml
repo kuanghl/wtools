@@ -28,8 +28,8 @@ jobs:
       - name: Build
         run: |
           cd tools/build-wsl
-          chmod +x ./build-wsl-centos8.5.sh
-          ./build-wsl-centos8.5.sh
+          chmod +x ./wsl/build-wsl-centos8.5.sh
+          ./wsl/build-wsl-centos8.5.sh
           mv wsl/dist/CentOS8.zip wsl/dist/CentOS-8.5-2105.zip
 
       - name: Upload artifact

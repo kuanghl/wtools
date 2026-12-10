@@ -28,8 +28,8 @@ jobs:
       - name: Build
         run: |
           cd tools/build-wsl
-          chmod +x ./build-wsl-rocky10.3.sh
-          ./build-wsl-rocky10.3.sh
+          chmod +x ./wsl/build-wsl-rocky10.3.sh
+          ./wsl/build-wsl-rocky10.3.sh
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7

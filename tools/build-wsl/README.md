@@ -40,18 +40,18 @@ wsl --set-default-version 2
 ```
 ## wsl 构建和使用
 
-- [build centos7.9 wsl rootfs](./build-wsl-centos7.9.sh)
-- [build centos8.5 wsl rootfs](./build-wsl-centos8.5.sh)
-- [build ubuntu20.04 wsl rootfs](./build-wsl-ubuntu20.04.sh)
-- [build ubuntu24.04 wsl rootfs](./build-wsl-ubuntu24.04.sh)
-- [build debian13 wsl rootfs](./build-wsl-debian13.sh)
-- [build anolis7.9 wsl rootfs](./build-wsl-anolis7.9.sh)
-- [build anolis23.5 wsl rootfs](./build-wsl-anolis23.5.sh)
-- [build openEuler24.03 wsl rootfs](./build-wsl-openeuler24.03.sh)
-- [build rocky10.3 wsl rootfs](./build-wsl-rocky10.3.sh)
-- [build fedora45 wsl rootfs](./build-wsl-fedora45.sh)
-- [build almalinux10.3 wsl rootfs](./build-wsl-almalinux10.3.sh)
-- [build alpine3.24 wsl rootfs](./build-wsl-alpine3.24.sh)
+- [build centos7.9 wsl rootfs](./wsl/build-wsl-centos7.9.sh)
+- [build centos8.5 wsl rootfs](./wsl/build-wsl-centos8.5.sh)
+- [build ubuntu20.04 wsl rootfs](./wsl/build-wsl-ubuntu20.04.sh)
+- [build ubuntu24.04 wsl rootfs](./wsl/build-wsl-ubuntu24.04.sh)
+- [build debian13 wsl rootfs](./wsl/build-wsl-debian13.sh)
+- [build anolis7.9 wsl rootfs](./wsl/build-wsl-anolis7.9.sh)
+- [build anolis23.5 wsl rootfs](./wsl/build-wsl-anolis23.5.sh)
+- [build openEuler24.03 wsl rootfs](./wsl/build-wsl-openeuler24.03.sh)
+- [build rocky10.3 wsl rootfs](./wsl/build-wsl-rocky10.3.sh)
+- [build fedora45 wsl rootfs](./wsl/build-wsl-fedora45.sh)
+- [build almalinux10.3 wsl rootfs](./wsl/build-wsl-almalinux10.3.sh)
+- [build alpine3.24 wsl rootfs](./wsl/build-wsl-alpine3.24.sh)
 
 > anolis7.9 基于官方 GA 的 RHCK qcow2 虚拟机镜像制作，WSL 实例名为 `Anolis7`（`Anolis7.exe`），yum 已换为阿里云 `anolis/7.9` 源。
 > anolis23.5 / openEuler24.03 / rocky10.3 / fedora45 / almalinux10.3 基于官方 cloud qcow2 镜像制作，软件源已换为阿里云；alpine3.24 使用官方 cloudinit 镜像，apk 源已换为阿里云。

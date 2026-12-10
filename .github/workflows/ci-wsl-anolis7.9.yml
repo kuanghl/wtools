@@ -28,8 +28,8 @@ jobs:
       - name: Build
         run: |
           cd tools/build-wsl
-          chmod +x ./build-wsl-anolis7.9.sh
-          ./build-wsl-anolis7.9.sh
+          chmod +x ./wsl/build-wsl-anolis7.9.sh
+          ./wsl/build-wsl-anolis7.9.sh
           mv wsl/dist/Anolis7.zip wsl/dist/Anolis-7.9-RHCK.zip
 
       - name: Upload artifact

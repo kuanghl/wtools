@@ -36,7 +36,7 @@ waitFile() {
 }
 
 # Create a work dir
-mkdir wsl
+mkdir -p wsl
 cd wsl
 
 # Download the CentOS cloud image and Yuk7's WSLDL

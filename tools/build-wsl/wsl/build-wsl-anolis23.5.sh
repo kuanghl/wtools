@@ -2,12 +2,10 @@
 
 # Environment variables for the Anolis OS image
 ARCH="x86_64"
-OS_VER="7"
-OS_REL="7.9"
-ROOTFS_FN="AnolisOS-${OS_REL}-GA-${ARCH}-RHCK.qcow2"
-ROOTFS_URL="https://mirrors.openanolis.cn/anolis/${OS_REL}/isos/GA/${ARCH}/${ROOTFS_FN}"
-# Use ANCK instead when the 4.19 cloud kernel is wanted
-# ROOTFS_FN="AnolisOS-${OS_REL}-GA-${ARCH}-ANCK.qcow2"
+OS_VER="23.5"
+OS_ID="anolis"
+ROOTFS_FN="AnolisOS-${OS_VER}-${ARCH}.qcow2"
+ROOTFS_URL="https://mirrors.openanolis.cn/anolis/${OS_VER}/isos/GA/${ARCH}/${ROOTFS_FN}"
 
 # Environment variables for Yuk7's wsldl
 # icons.zip ships launchers for the distributions wsldl supports, Anolis is not
@@ -39,17 +37,12 @@ waitFile() {
 }
 
 # Create a work dir
-mkdir wsl
+mkdir -p wsl
 cd wsl
 
 # Download the Anolis OS image and Yuk7's WSLDL
 wget --no-verbose ${ROOTFS_URL} -O ${ROOTFS_FN}
-wget --no-verbose ${ROOTFS_URL}.md5 -O ${ROOTFS_FN}.md5
 wget --no-verbose ${LNCR_URL} -O ${LNCR_FN}
-
-# Check the image against the checksum published by the mirror
-md5sum -c ${ROOTFS_FN}.md5 || exit 1
-rm ${ROOTFS_FN}.md5
 
 # Mount the qcow2 image
 sudo mkdir mntfs
@@ -57,21 +50,27 @@ sudo modprobe nbd
 sudo qemu-nbd -c /dev/nbd0 --read-only ./${ROOTFS_FN}
 waitFile /dev/nbd0p1 "a" 30
 
-# The GA image keeps /boot on its own partition and the root on LVM, so probe
-# every block device instead of assuming the root is /dev/nbd0p1
+# Probe every block device instead of assuming a fixed layout, the image may
+# keep the root on a plain partition or on LVM
 sudo vgchange -ay > /dev/null 2>&1
 ROOT_DEV=""
 for DEV in /dev/nbd0* /dev/mapper/*; do
   [ -b "${DEV}" ] || continue
   sudo mount -o ro "${DEV}" mntfs 2> /dev/null || continue
-  if [ -e mntfs/etc/os-release ] && grep -q 'ID="anolis"' mntfs/etc/os-release; then
+  if [ ! -e mntfs/etc/os-release ]; then
+    # Some cloud images keep the root on a btrfs subvolume
+    sudo umount mntfs
+    sudo mount -o ro,subvol=root "${DEV}" mntfs 2> /dev/null \
+      || sudo mount -o ro,subvol=@ "${DEV}" mntfs 2> /dev/null || continue
+  fi
+  if [ -e mntfs/etc/os-release ] && grep -qE "^ID=\"?${OS_ID}\"?$" mntfs/etc/os-release; then
     ROOT_DEV=${DEV}
     break
   fi
   sudo umount mntfs
 done
 if [ -z "${ROOT_DEV}" ]; then
-  echo "No Anolis root filesystem found in ${ROOTFS_FN}" >&2
+  echo "No Anolis ${OS_VER} root filesystem found in ${ROOTFS_FN}" >&2
   sudo vgchange -an > /dev/null 2>&1
   sudo qemu-nbd -d /dev/nbd0
   exit 1
@@ -91,43 +90,11 @@ sudo rmdir mntfs
 # Clean up
 rm ${ROOTFS_FN}
 
-# Configure Alibaba Cloud mirrors for yum, keeping the repo ids of anolis-repos
-sudo rm -f rootfs/etc/yum.repos.d/*.repo
-sudo tee rootfs/etc/yum.repos.d/AnolisOS-os.repo > /dev/null << 'EOF'
-[os]
-name=AnolisOS-7.9 - os
-baseurl=https://mirrors.aliyun.com/anolis/7.9/os/$basearch/os
-enabled=1
-gpgcheck=1
-gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-ANOLIS
-EOF
-sudo tee rootfs/etc/yum.repos.d/AnolisOS-updates.repo > /dev/null << 'EOF'
-[updates]
-name=AnolisOS-7.9 - updates
-baseurl=https://mirrors.aliyun.com/anolis/7.9/updates/$basearch/os
-enabled=1
-gpgcheck=1
-gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-ANOLIS
-EOF
-sudo tee rootfs/etc/yum.repos.d/AnolisOS-extras.repo > /dev/null << 'EOF'
-[extras]
-name=AnolisOS-7.9 - extras
-baseurl=https://mirrors.aliyun.com/anolis/7.9/extras/$basearch/os
-enabled=1
-gpgcheck=1
-gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-ANOLIS
-EOF
-sudo tee rootfs/etc/yum.repos.d/AnolisOS-Plus.repo > /dev/null << 'EOF'
-[Plus]
-name=AnolisOS-7.9 - Plus
-baseurl=https://mirrors.aliyun.com/anolis/7.9/Plus/$basearch/os
-enabled=0
-gpgcheck=1
-gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-ANOLIS
-EOF
+# Configure Alibaba Cloud mirrors for dnf
+sudo sed -i 's|mirrors.openanolis.cn|mirrors.aliyun.com|g' rootfs/etc/yum.repos.d/*.repo
 
-# WSL cannot relabel the extracted rootfs, and the image ships an enabled
-# account with the documented default password anolisos
+# WSL cannot relabel the extracted rootfs and the GA image ships an enabled
+# account with a documented default password
 sudo sed -i 's/^SELINUX=.*/SELINUX=permissive/' rootfs/etc/selinux/config
 sudo sed -i 's/^anuser:\([^!][^:]*\)/anuser:!\1/' rootfs/etc/shadow
 

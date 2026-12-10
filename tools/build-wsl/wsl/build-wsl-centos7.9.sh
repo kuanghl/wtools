@@ -1,15 +1,16 @@
 #!/bin/bash
 
-# Environment variables for the Ubuntu cloud image
-ARCH="amd64"
-OS_VER="20.04"
-ROOTFS_FN="ubuntu-${OS_VER}-server-cloudimg-${ARCH}.img"
-ROOTFS_URL="https://cloud-images.ubuntu.com/releases/${OS_VER}/release/${ROOTFS_FN}"
+# Environment variables for the CentOS cloud image
+ARCH="x86_64"
+OS_VER="7"
+ROOTFS_VER="2211"
+ROOTFS_FN="CentOS-${OS_VER}-${ARCH}-GenericCloud-${ROOTFS_VER}.qcow2"
+ROOTFS_URL="https://cloud.centos.org/centos/${OS_VER}/images/${ROOTFS_FN}"
 
 # Environment variables for Yuk7's wsldl
 LNCR_BLD="26032000"
 LNCR_ZIP="icons.zip"
-LNCR_NAME="Ubuntu"
+LNCR_NAME="CentOS"
 LNCR_FN=${LNCR_NAME}.exe
 LNCR_ZIPFN=${LNCR_NAME}${OS_VER}.exe
 LNCR_URL="https://github.com/yuk7/wsldl/releases/download/${LNCR_BLD}/${LNCR_ZIP}"
@@ -35,30 +36,30 @@ waitFile() {
 }
 
 # Create a work dir
-mkdir wsl
+mkdir -p wsl
 cd wsl
 
-# Download the Ubuntu cloud image and Yuk7's WSLDL
+# Download the CentOS cloud image and Yuk7's WSLDL
 wget --no-verbose ${ROOTFS_URL} -O ${ROOTFS_FN}
 wget --no-verbose ${LNCR_URL} -O ${LNCR_ZIP}
 
-# Extract the Ubuntu WSL launcher
+# Extract the CentOS WSL launcher
 unzip ${LNCR_ZIP} ${LNCR_FN}
 
 # Clean up
 rm ${LNCR_ZIP}
 
-# Mount the cloud image
+# Mount the qcow2 image
 sudo mkdir mntfs
 sudo modprobe nbd
 sudo qemu-nbd -c /dev/nbd0 --read-only ./${ROOTFS_FN}
 waitFile /dev/nbd0p1 "a" 30
 sudo mount -o ro /dev/nbd0p1 mntfs
 
-# Clone the cloud image contents to a writable directory
+# Clone the qcow2 image contents to a writable directory
 sudo cp -a mntfs rootfs
 
-# Unmount the cloud image
+# Unmount the qcow2 image
 sudo umount mntfs
 sudo qemu-nbd -d /dev/nbd0
 waitFile /dev/nbd0p1 "d" 30
@@ -68,9 +69,34 @@ sudo rmdir mntfs
 # Clean up
 rm ${ROOTFS_FN}
 
-# Configure Alibaba Cloud mirrors for apt
-sudo sed -i 's/archive.ubuntu.com/mirrors.aliyun.com/g' rootfs/etc/apt/sources.list
-sudo sed -i 's/security.ubuntu.com/mirrors.aliyun.com/g' rootfs/etc/apt/sources.list
+# Configure Alibaba Cloud mirrors for yum
+sudo rm -f rootfs/etc/yum.repos.d/*.repo
+sudo tee rootfs/etc/yum.repos.d/CentOS-Base.repo > /dev/null << 'EOF'
+[base]
+name=CentOS-7.9.2009 - Base
+baseurl=https://mirrors.aliyun.com/centos/7.9.2009/os/$basearch/
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-CentOS-7
+
+[updates]
+name=CentOS-7.9.2009 - Updates
+baseurl=https://mirrors.aliyun.com/centos/7.9.2009/updates/$basearch/
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-CentOS-7
+
+[extras]
+name=CentOS-7.9.2009 - Extras
+baseurl=https://mirrors.aliyun.com/centos/7.9.2009/extras/$basearch/
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-CentOS-7
+
+[centosplus]
+name=CentOS-7.9.2009 - Plus
+baseurl=https://mirrors.aliyun.com/centos/7.9.2009/centosplus/$basearch/
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-CentOS-7
+enabled=0
+EOF
 
 # Create a tar.gz of the rootfs
 sudo tar -zcpf rootfs.tar.gz -C ./rootfs .
@@ -79,13 +105,13 @@ sudo chown "$(id -un)" rootfs.tar.gz
 # Clean up
 sudo rm -rf rootfs
 
-# Create the distribution zip of WSL Ubuntu
+# Create the distribution zip of WSL CentOS
 mkdir out
 mkdir dist
 mv -f ${LNCR_FN} ./out/${LNCR_ZIPFN}
 mv -f rootfs.tar.gz ./out/
 pushd out
-zip -r ../dist/Ubuntu${OS_VER}.zip ./*
+zip -r ../dist/CentOS${OS_VER}.zip ./*
 popd
 
 # Clean up

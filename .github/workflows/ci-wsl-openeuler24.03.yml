@@ -28,8 +28,8 @@ jobs:
       - name: Build
         run: |
           cd tools/build-wsl
-          chmod +x ./build-wsl-openeuler24.03.sh
-          ./build-wsl-openeuler24.03.sh
+          chmod +x ./wsl/build-wsl-openeuler24.03.sh
+          ./wsl/build-wsl-openeuler24.03.sh
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7

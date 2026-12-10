@@ -1,16 +1,15 @@
 #!/bin/bash
 
-# Environment variables for the Debian cloud image
+# Environment variables for the Ubuntu cloud image
 ARCH="amd64"
-OS_VER="13"
-OS_NAME="trixie"
-ROOTFS_FN="debian-${OS_VER}-genericcloud-${ARCH}.qcow2"
-ROOTFS_URL="https://cloud.debian.org/images/cloud/${OS_NAME}/latest/${ROOTFS_FN}"
+OS_VER="20.04"
+ROOTFS_FN="ubuntu-${OS_VER}-server-cloudimg-${ARCH}.img"
+ROOTFS_URL="https://cloud-images.ubuntu.com/releases/${OS_VER}/release/${ROOTFS_FN}"
 
 # Environment variables for Yuk7's wsldl
 LNCR_BLD="26032000"
 LNCR_ZIP="icons.zip"
-LNCR_NAME="Debian"
+LNCR_NAME="Ubuntu"
 LNCR_FN=${LNCR_NAME}.exe
 LNCR_ZIPFN=${LNCR_NAME}${OS_VER}.exe
 LNCR_URL="https://github.com/yuk7/wsldl/releases/download/${LNCR_BLD}/${LNCR_ZIP}"
@@ -36,14 +35,14 @@ waitFile() {
 }
 
 # Create a work dir
-mkdir wsl
+mkdir -p wsl
 cd wsl
 
-# Download the Debian cloud image and Yuk7's WSLDL
+# Download the Ubuntu cloud image and Yuk7's WSLDL
 wget --no-verbose ${ROOTFS_URL} -O ${ROOTFS_FN}
 wget --no-verbose ${LNCR_URL} -O ${LNCR_ZIP}
 
-# Extract the Debian WSL launcher
+# Extract the Ubuntu WSL launcher
 unzip ${LNCR_ZIP} ${LNCR_FN}
 
 # Clean up
@@ -70,7 +69,8 @@ sudo rmdir mntfs
 rm ${ROOTFS_FN}
 
 # Configure Alibaba Cloud mirrors for apt
-sudo sed -i 's|deb\.debian\.org|mirrors.aliyun.com|g' rootfs/etc/apt/sources.list
+sudo sed -i 's/archive.ubuntu.com/mirrors.aliyun.com/g' rootfs/etc/apt/sources.list
+sudo sed -i 's/security.ubuntu.com/mirrors.aliyun.com/g' rootfs/etc/apt/sources.list
 
 # Create a tar.gz of the rootfs
 sudo tar -zcpf rootfs.tar.gz -C ./rootfs .
@@ -79,13 +79,13 @@ sudo chown "$(id -un)" rootfs.tar.gz
 # Clean up
 sudo rm -rf rootfs
 
-# Create the distribution zip of WSL Debian
+# Create the distribution zip of WSL Ubuntu
 mkdir out
 mkdir dist
 mv -f ${LNCR_FN} ./out/${LNCR_ZIPFN}
 mv -f rootfs.tar.gz ./out/
 pushd out
-zip -r ../dist/Debian${OS_VER}.zip ./*
+zip -r ../dist/Ubuntu${OS_VER}.zip ./*
 popd
 
 # Clean up

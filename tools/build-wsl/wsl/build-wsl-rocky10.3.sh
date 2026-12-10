@@ -1,16 +1,16 @@
 #!/bin/bash
 
-# Environment variables for the AlmaLinux cloud image
+# Environment variables for the Rocky Linux cloud image
 ARCH="x86_64"
 OS_VER="10.3"
-OS_ID="almalinux"
-ROOTFS_VER="10.3-20261207.0"
-ROOTFS_FN="AlmaLinux-10-GenericCloud-${ROOTFS_VER}.${ARCH}.qcow2"
-ROOTFS_URL="https://mirrors.nju.edu.cn/almalinux/10/cloud/${ARCH}/images/${ROOTFS_FN}"
+OS_ID="rocky"
+ROOTFS_VER="10.3-20261112.0"
+ROOTFS_FN="Rocky-10-GenericCloud-Base-${ROOTFS_VER}.${ARCH}.qcow2"
+ROOTFS_URL="https://mirrors.nju.edu.cn/rocky/${OS_VER}/images/${ARCH}/${ROOTFS_FN}"
 
 # Environment variables for Yuk7's wsldl
 LNCR_BLD="26032000"
-LNCR_NAME="AlmaLinux"
+LNCR_NAME="Rocky"
 LNCR_FN="wsldl.exe"
 LNCR_ZIPFN=${LNCR_NAME}${OS_VER}.exe
 LNCR_URL="https://github.com/yuk7/wsldl/releases/download/${LNCR_BLD}/${LNCR_FN}"
@@ -36,10 +36,10 @@ waitFile() {
 }
 
 # Create a work dir
-mkdir wsl
+mkdir -p wsl
 cd wsl
 
-# Download the AlmaLinux cloud image and Yuk7's WSLDL
+# Download the Rocky Linux cloud image and Yuk7's WSLDL
 wget --no-verbose ${ROOTFS_URL} -O ${ROOTFS_FN}
 wget --no-verbose ${LNCR_URL} -O ${LNCR_FN}
 
@@ -68,7 +68,7 @@ for DEV in /dev/nbd0* /dev/mapper/*; do
   sudo umount mntfs
 done
 if [ -z "${ROOT_DEV}" ]; then
-  echo "No AlmaLinux ${OS_VER} root filesystem found in ${ROOTFS_FN}" >&2
+  echo "No Rocky Linux ${OS_VER} root filesystem found in ${ROOTFS_FN}" >&2
   sudo vgchange -an > /dev/null 2>&1
   sudo qemu-nbd -d /dev/nbd0
   exit 1
@@ -90,10 +90,9 @@ rm ${ROOTFS_FN}
 
 # Configure Alibaba Cloud mirrors for dnf
 sudo sed -i -e 's|^mirrorlist=|#mirrorlist=|g' \
-  -e 's|^# baseurl=https://repo.almalinux.org/almalinux/\$releasever|baseurl=https://mirrors.aliyun.com/almalinux/10.3|g' \
-  -e 's|^#baseurl=https://repo.almalinux.org/almalinux/\$releasever|baseurl=https://mirrors.aliyun.com/almalinux/10.3|g' \
-  -e 's|^baseurl=https://repo.almalinux.org/almalinux/\$releasever|baseurl=https://mirrors.aliyun.com/almalinux/10.3|g' \
-  rootfs/etc/yum.repos.d/almalinux*.repo
+  -e 's|^#baseurl=http://dl.rockylinux.org/\$contentdir/\$releasever|baseurl=https://mirrors.aliyun.com/rockylinux/10.3|g' \
+  -e 's|^baseurl=http://dl.rockylinux.org/\$contentdir/\$releasever|baseurl=https://mirrors.aliyun.com/rockylinux/10.3|g' \
+  rootfs/etc/yum.repos.d/*.repo
 
 # Create a tar.gz of the rootfs
 sudo tar -zcpf rootfs.tar.gz -C ./rootfs .
@@ -102,13 +101,13 @@ sudo chown "$(id -un)" rootfs.tar.gz
 # Clean up
 sudo rm -rf rootfs
 
-# Create the distribution zip of WSL AlmaLinux
+# Create the distribution zip of WSL Rocky Linux
 mkdir out
 mkdir dist
 mv -f ${LNCR_FN} ./out/${LNCR_ZIPFN}
 mv -f rootfs.tar.gz ./out/
 pushd out
-zip -r ../dist/AlmaLinux${OS_VER}.zip ./*
+zip -r ../dist/Rocky${OS_VER}.zip ./*
 popd
 
 # Clean up

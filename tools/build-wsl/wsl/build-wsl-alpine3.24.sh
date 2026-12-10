@@ -1,16 +1,16 @@
 #!/bin/bash
 
-# Environment variables for the Fedora cloud image
+# Environment variables for the Alpine cloud image
 ARCH="x86_64"
-OS_VER="45"
-OS_ID="fedora"
-ROOTFS_VER="45-1.4"
-ROOTFS_FN="Fedora-Cloud-Base-Generic-${ROOTFS_VER}.${ARCH}.qcow2"
-ROOTFS_URL="https://mirrors.nju.edu.cn/fedora/releases/${OS_VER}/Cloud/${ARCH}/images/${ROOTFS_FN}"
+OS_VER="3.24"
+OS_ID="alpine"
+ROOTFS_VER="3.24.2"
+ROOTFS_FN="alpine-${ROOTFS_VER}-${ARCH}-cloudinit-r0.qcow2"
+ROOTFS_URL="https://mirrors.nju.edu.cn/alpine/v${OS_VER}/releases/cloud/${ROOTFS_FN}"
 
 # Environment variables for Yuk7's wsldl
 LNCR_BLD="26032000"
-LNCR_NAME="Fedora"
+LNCR_NAME="Alpine"
 LNCR_FN="wsldl.exe"
 LNCR_ZIPFN=${LNCR_NAME}${OS_VER}.exe
 LNCR_URL="https://github.com/yuk7/wsldl/releases/download/${LNCR_BLD}/${LNCR_FN}"
@@ -36,10 +36,10 @@ waitFile() {
 }
 
 # Create a work dir
-mkdir wsl
+mkdir -p wsl
 cd wsl
 
-# Download the Fedora cloud image and Yuk7's WSLDL
+# Download the Alpine cloud image and Yuk7's WSLDL
 wget --no-verbose ${ROOTFS_URL} -O ${ROOTFS_FN}
 wget --no-verbose ${LNCR_URL} -O ${LNCR_FN}
 
@@ -68,7 +68,7 @@ for DEV in /dev/nbd0* /dev/mapper/*; do
   sudo umount mntfs
 done
 if [ -z "${ROOT_DEV}" ]; then
-  echo "No Fedora ${OS_VER} root filesystem found in ${ROOTFS_FN}" >&2
+  echo "No Alpine ${OS_VER} root filesystem found in ${ROOTFS_FN}" >&2
   sudo vgchange -an > /dev/null 2>&1
   sudo qemu-nbd -d /dev/nbd0
   exit 1
@@ -88,11 +88,8 @@ sudo rmdir mntfs
 # Clean up
 rm ${ROOTFS_FN}
 
-# Configure Alibaba Cloud mirrors for dnf
-sudo sed -i -e 's|^metalink=|#metalink=|g' \
-  -e 's|^#baseurl=http://download.example/pub/fedora/linux|baseurl=https://mirrors.aliyun.com/fedora|g' \
-  -e 's|^baseurl=http://download.example/pub/fedora/linux|baseurl=https://mirrors.aliyun.com/fedora|g' \
-  rootfs/etc/yum.repos.d/fedora*.repo
+# Configure Alibaba Cloud mirrors for apk
+sudo sed -i 's|dl-cdn.alpinelinux.org|mirrors.aliyun.com|g' rootfs/etc/apk/repositories
 
 # Create a tar.gz of the rootfs
 sudo tar -zcpf rootfs.tar.gz -C ./rootfs .
@@ -101,13 +98,13 @@ sudo chown "$(id -un)" rootfs.tar.gz
 # Clean up
 sudo rm -rf rootfs
 
-# Create the distribution zip of WSL Fedora
+# Create the distribution zip of WSL Alpine
 mkdir out
 mkdir dist
 mv -f ${LNCR_FN} ./out/${LNCR_ZIPFN}
 mv -f rootfs.tar.gz ./out/
 pushd out
-zip -r ../dist/Fedora${OS_VER}.zip ./*
+zip -r ../dist/Alpine${OS_VER}.zip ./*
 popd
 
 # Clean up

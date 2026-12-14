@@ -56,6 +56,7 @@ wsl --set-default-version 2
 > anolis7.9 基于官方 GA 的 RHCK qcow2 虚拟机镜像制作，WSL 实例名为 `Anolis7`（`Anolis7.exe`），yum 已换为阿里云 `anolis/7.9` 源。
 > anolis23.5 / openEuler24.03 / rocky10.3 / fedora45 / almalinux10.3 基于官方 cloud qcow2 镜像制作，软件源已换为阿里云；alpine3.24 使用官方 cloudinit 镜像，apk 源已换为阿里云。
 > 以上新脚本使用的发行版不在 Yuk7 wsldl 的 `icons.zip` 列表中，统一使用通用 `wsldl.exe`（实例名即 exe 文件名）。
+> Alpine cloud 镜像自带 `LABEL=/` / `LABEL=EFI` 的 `/etc/fstab` 和 cloud-init，直接导入 WSL 会报 `mount -a failed`，且 cloud-init 开机自动 `apk upgrade` 会占用 apk 锁；脚本已清空 `/etc/fstab` 并禁用 cloud-init 的 OpenRC 服务。若 Windows 侧 `.wslconfig` 开了 `autoProxy=true`，apk 会继承 `http_proxy=127.0.0.1:7890`，代理不通时先在 Alpine 内 `unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY`。
 > AlmaLinux 10.2 已 retired 且国内镜像不再保留其软件源与 cloud 镜像，改用 10.3。
 
 ```sh

@@ -91,6 +91,14 @@ rm ${ROOTFS_FN}
 # Configure Alibaba Cloud mirrors for apk
 sudo sed -i 's|dl-cdn.alpinelinux.org|mirrors.aliyun.com|g' rootfs/etc/apk/repositories
 
+# WSL mounts the root and drives itself; the cloud image's fstab uses LABEL=/
+# and LABEL=EFI, which do not exist under WSL and make mount -a fail
+sudo sh -c 'echo "# WSL mounts filesystems itself" > rootfs/etc/fstab'
+
+# WSL has no cloud datasource; cloud-init would run apk upgrade on first boot
+# and hold the apk database lock
+sudo rm -f rootfs/etc/runlevels/*/cloud-*
+
 # Create a tar.gz of the rootfs
 sudo tar -zcpf rootfs.tar.gz -C ./rootfs .
 sudo chown "$(id -un)" rootfs.tar.gz

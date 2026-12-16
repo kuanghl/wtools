@@ -20,33 +20,34 @@ aria2c --check-certificate=true https://www.modelscope.cn
 # 从 ModelScope 下载（msd.sh，默认分支 master；受限仓库加 --token 或 export MODELSCOPE_API_TOKEN=xxx）
 # 重跑同一命令 = resume：本地大小一致的文件跳过、.aria2 未完成文件断点续传、大小不符的删除重下，
 # 全部完成则显示 "Up to date." 立即退出
-# -x/-j 上限为 10（nproc>10 的机器上 -x $(nproc) 会报错）
+# -x/-j 上限提高到 1024；aria2c 单服务器 -x 硬上限 16，超过会自动收敛到 16
+# 多核机器建议 -x 16 -j $(nproc)（-j 控制并发文件数，-x 控制单文件连接数）
 # Flash-Next-w8a8-mtp 与 27B-w8a8-mxfp8 仓库的 tokenizer.json 是坏的，排除以免 resume 时覆盖手工修复版
-bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp -x $(nproc) --local-dir /models/Qwen3.8-Flash-Next-w8a8-mtp --exclude 'tokenizer.json'
+bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp -x 16 -j $(nproc) --local-dir /models/Qwen3.8-Flash-Next-w8a8-mtp --exclude 'tokenizer.json'
 
 # Qwen3.8-27B
-bash msd.sh Qwen/Qwen3.8-27B -x $(nproc) --local-dir /models/Qwen3.8-27B
+bash msd.sh Qwen/Qwen3.8-27B -x 16 -j $(nproc) --local-dir /models/Qwen3.8-27B
 
 # Qwen3.8-27B-w8a8
-bash msd.sh Eco-Tech/Qwen3.8-27B-w8a8 -x $(nproc) --local-dir /models/Qwen3.8-27B-w8a8
+bash msd.sh Eco-Tech/Qwen3.8-27B-w8a8 -x 16 -j $(nproc) --local-dir /models/Qwen3.8-27B-w8a8
 
 # Qwen3.8-27B-w8a8-mxfp8（仓库 tokenizer.json 是坏的，排除以免覆盖手工修复版）
-bash msd.sh Eco-Tech/Qwen3.8-27B-w8a8-mxfp8 -x $(nproc) --local-dir /models/Qwen3.8-27B-w8a8-mxfp8 --exclude 'tokenizer.json'
+bash msd.sh Eco-Tech/Qwen3.8-27B-w8a8-mxfp8 -x 16 -j $(nproc) --local-dir /models/Qwen3.8-27B-w8a8-mxfp8 --exclude 'tokenizer.json'
 
 # Qwen3.8-Flash-Next
-bash msd.sh Qwen/Qwen3.8-Flash-Next -x $(nproc) --local-dir /models/Qwen3.8-Flash-Next
+bash msd.sh Qwen/Qwen3.8-Flash-Next -x 16 -j $(nproc) --local-dir /models/Qwen3.8-Flash-Next
 
 # Qwen3.8-Flash-Next-w4a8
-bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w4a8 -x $(nproc) --local-dir /models/Qwen3.8-Flash-Next-w4a8
+bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w4a8 -x 16 -j $(nproc) --local-dir /models/Qwen3.8-Flash-Next-w4a8
 
 # Qwen3.8-Flash-Next-w8a8-mtp
-bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp -x $(nproc) --local-dir /models/Qwen3.8-Flash-Next-w8a8-mtp
+bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp -x 16 -j $(nproc) --local-dir /models/Qwen3.8-Flash-Next-w8a8-mtp
 
 # Qwen3.5-35B-A3B-w8a8-mtp
-bash msd.sh Eco-Tech/Qwen3.5-35B-A3B-w8a8-mtp -x $(nproc) --local-dir /models/Qwen3.5-35B-A3B-w8a8-mtp
+bash msd.sh Eco-Tech/Qwen3.5-35B-A3B-w8a8-mtp -x 16 -j $(nproc) --local-dir /models/Qwen3.5-35B-A3B-w8a8-mtp
 
 # Qwen4-35B-A3B
-bash msd.sh Qwen/Qwen4-35B-A3B -x $(nproc) --local-dir /models/Qwen4-35B-A3B
+bash msd.sh Qwen/Qwen4-35B-A3B -x 16 -j $(nproc) --local-dir /models/Qwen4-35B-A3B
 
 # MiniMax-H3 FL2VA/Ref2VA
 bash msd.sh MiniMax/MiniMax-H3 \
@@ -55,7 +56,7 @@ bash msd.sh MiniMax/MiniMax-H3 \
             'text_encoder/*' 'tokenizer/*' 'transformer/*' 'vae/*' \
             'FL2VA/video_vae/*' 'FL2VA/model_index.json' 'FL2VA/processor/*' 'FL2VA/tokenizer/*' \
   --exclude 'Ref2VA/*' 'transformer_ref/*' 'FL2VA/text_encoder/*' 'FL2VA/transformer/*' 'FL2VA/audio_vae/*' \
-  --local-dir /models/MinimaxH3 -x $(nproc)
+  --local-dir /models/MinimaxH3 -x 16 -j $(nproc)
 ```
 
 ## 模型调研

@@ -28,8 +28,8 @@ Options:
   --hf_username   (Optional) Hugging Face username for authentication (not email).
   --hf_token      (Optional) Hugging Face token for authentication.
   --tool          (Optional) Download tool to use: aria2c (default) or wget.
-  -x              (Optional) Number of download threads for aria2c (default: 4).
-  -j              (Optional) Number of concurrent downloads for aria2c (default: 5).
+  -x              (Optional) Connections per server for aria2c (default: 4; aria2c caps at 16).
+  -j              (Optional) Concurrent downloads for aria2c (default: 5, max: 1024).
   --dataset       (Optional) Flag to indicate downloading a dataset.
   --local-dir     (Optional) Directory path to store the downloaded data.
                              Defaults to the current directory with a subdirectory named 'repo_name'
@@ -55,6 +55,9 @@ shift
 TOOL="aria2c"
 THREADS=4
 CONCURRENT=5
+MAX_THREADS=1024
+MAX_CONCURRENT=1024
+ARIA2_MAX_X=16
 HF_ENDPOINT=${HF_ENDPOINT:-"https://huggingface.co"}
 INCLUDE_PATTERNS=()
 EXCLUDE_PATTERNS=()
@@ -74,8 +77,8 @@ while [[ $# -gt 0 ]]; do
         --tool)
             [[ "$2" == aria2c || "$2" == wget ]] || { printf "%b[Error] Invalid tool. Use 'aria2c' or 'wget'.%b\n" "$RED" "$NC"; exit 1; }
             TOOL="$2"; shift 2 ;;
-        -x) validate_number "threads (-x)" "$2" 10; THREADS="$2"; shift 2 ;;
-        -j) validate_number "concurrent downloads (-j)" "$2" 10; CONCURRENT="$2"; shift 2 ;;
+        -x) validate_number "threads (-x)" "$2" "$MAX_THREADS"; THREADS="$2"; shift 2 ;;
+        -j) validate_number "concurrent downloads (-j)" "$2" "$MAX_CONCURRENT"; CONCURRENT="$2"; shift 2 ;;
         --dataset) DATASET=1; shift ;;
         --local-dir) LOCAL_DIR="$2"; shift 2 ;;
         --revision) REVISION="$2"; shift 2 ;;
@@ -98,6 +101,14 @@ check_command() {
 }
 
 check_command curl; check_command "$TOOL"
+
+# aria2c rejects -x > 16; clamp it and let -j carry the multi-core concurrency.
+EFFECTIVE_THREADS=$THREADS
+if [[ "$TOOL" == "aria2c" ]] && (( THREADS > ARIA2_MAX_X )); then
+    EFFECTIVE_THREADS=$ARIA2_MAX_X
+    printf "%b[Note] aria2c limits -x to %d per server; using -x %d (raise -j for more concurrency).%b\n" \
+        "$DIM" "$ARIA2_MAX_X" "$EFFECTIVE_THREADS" "$NC"
+fi
 
 LOCAL_DIR="${LOCAL_DIR:-${REPO_ID#*/}}"
 mkdir -p "$LOCAL_DIR/.hfd"
@@ -407,7 +418,7 @@ trap 'kill "$MON_PID" 2>/dev/null' EXIT
 
 if [[ "$TOOL" == "aria2c" ]]; then
     aria2c --quiet=true --log=.hfd/download.log --log-level=error --file-allocation=none \
-        -x "$THREADS" -j "$CONCURRENT" -s "$THREADS" -k 1M -c -i "$fileslist_file" >/dev/null
+        -x "$EFFECTIVE_THREADS" -j "$CONCURRENT" -s "$EFFECTIVE_THREADS" -k 1M -c -i "$fileslist_file" >/dev/null
     status=$?
 else
     wget -x -nH --cut-dirs="$CUT_DIRS" ${HF_TOKEN:+--header="Authorization: Bearer $HF_TOKEN"} \

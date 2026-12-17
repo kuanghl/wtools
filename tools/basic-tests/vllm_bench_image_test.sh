@@ -83,6 +83,14 @@ setup_archive() {
   return 0
 }
 
+# Log the exact command line before running it; stdout/stderr are already tee'd.
+run_cmd() {
+  printf '+'
+  printf ' %q' "$@"
+  printf '\n'
+  "$@"
+}
+
 has_cmd() { command -v "$1" >/dev/null 2>&1; }
 
 # Auto-detect model from /v1/models if not specified
@@ -163,7 +171,7 @@ warmup_profile() {
 
   echo "--- warmup: profile=$res (${w}x${h}) ---"
 
-  vllm bench serve \
+  run_cmd vllm bench serve \
     --backend "$BACKEND" \
     --base-url "$BASE_URL" \
     --model "$LOCAL_MODEL_PATH" \
@@ -178,8 +186,7 @@ warmup_profile() {
     --num-prompts "$WARMUP_PROMPTS" \
     --max-concurrency "$WARMUP_CONCURRENCY" \
     --save-result \
-    --result-filename "$warm_json" \
-    >/dev/null 2>&1
+    --result-filename "$warm_json"
 
   if [ -f "$warm_json" ]; then
     echo "warmup: profile=$res done"
@@ -252,7 +259,7 @@ run_one_bench() {
 
   echo "=== resolution=$res (${w}x${h}) concurrency=$conc (total prompts: $total_prompts) ==="
 
-  vllm bench serve \
+  run_cmd vllm bench serve \
     --backend "$BACKEND" \
     --base-url "$BASE_URL" \
     --model "$LOCAL_MODEL_PATH" \

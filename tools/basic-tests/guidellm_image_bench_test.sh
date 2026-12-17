@@ -93,6 +93,14 @@ setup_archive() {
   return 0
 }
 
+# Log the exact command line before running it; stdout/stderr are already tee'd.
+run_cmd() {
+  printf '+'
+  printf ' %q' "$@"
+  printf '\n'
+  "$@"
+}
+
 has_cmd() { command -v "$1" >/dev/null 2>&1; }
 
 # Auto-detect model from /v1/models if not specified
@@ -249,7 +257,7 @@ run_one_bench() {
   # Remove any old JSON so a failed run cannot accidentally reuse a previous file.
   rm -f "$json_out"
 
-  guidellm run \
+  run_cmd guidellm run \
     --backend "kind=openai_http,target=${TARGET_URL},model=${MODEL_NAME}" \
     --tokenizer "kind=huggingface_auto,model=${LOCAL_MODEL_PATH}" \
     --profile "kind=concurrent" \

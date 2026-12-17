@@ -205,6 +205,7 @@ do_request() {
     local method="$1" path="$2" data="${3:-}"
     if [ $# -ge 3 ]; then shift 3; else shift $#; fi
     local url="${BASE_URL}${path}"
+    printf '+ %s %s\n' "$method" "$url" >&2
     local args=(-s -o "$RESP_FILE" -w "%{http_code}" --max-time "$TIMEOUT")
 
     [ -n "$API_KEY" ] && args+=(-H "Authorization: Bearer $API_KEY")
@@ -227,6 +228,7 @@ do_request() {
 do_request_with_timeout() {
     local method="$1" path="$2" data="${3:-}" custom_timeout="${4:-$TIMEOUT}"
     local url="${BASE_URL}${path}"
+    printf '+ %s %s\n' "$method" "$url" >&2
     local args=(-s -o "$RESP_FILE" -w "%{http_code}" --max-time "$custom_timeout")
 
     [ -n "$API_KEY" ] && args+=(-H "Authorization: Bearer $API_KEY")
@@ -248,6 +250,7 @@ do_request_with_timeout() {
 do_request_multipart() {
     local method="$1" path="$2" file_path="$3"; shift 3
     local url="${BASE_URL}${path}"
+    printf '+ %s %s\n' "$method" "$url" >&2
     local args=(-s -o "$RESP_FILE" -w "%{http_code}" --max-time "$TIMEOUT")
 
     [ -n "$API_KEY" ] && args+=(-H "Authorization: Bearer $API_KEY")
@@ -738,6 +741,7 @@ test_stream() {
     local name="$1" path="$2" data="$3"
     log_info "Testing $name ..."
     local url="${BASE_URL}${path}"
+    printf '+ POST %s\n' "$url" >&2
     local args=(-s -N --max-time "$TIMEOUT")
     [ -n "$API_KEY" ] && args+=(-H "Authorization: Bearer $API_KEY")
 

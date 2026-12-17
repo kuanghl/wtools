@@ -23,6 +23,10 @@
 
 set -u
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
+# shellcheck source=log_utils.sh
+source "${SCRIPT_DIR}/log_utils.sh" || { echo "ERROR: log_utils.sh not found next to $0" >&2; exit 1; }
+
 # ----------------------------- Configuration ------------------------------
 
 # ---- Offline configuration ----
@@ -258,21 +262,10 @@ main() {
   fi
   LOCAL_MODEL_PATH="${LOCAL_MODEL_PATH:-/models/${MODEL_NAME}}"
 
-  # Archive artifacts by date/model/run under tools/basic-tests/results
-  local script_dir results_root run_date run_time model_safe
-  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
-  results_root="${RESULTS_DIR:-${script_dir}/results}"
-  run_date="$(date +%Y%m%d)"
-  run_time="$(date +%H%M%S)"
-  model_safe="${MODEL_NAME//\//_}"
-  model_safe="${model_safe// /_}"
-  RESULT_DIR="${results_root}/${run_date}/${model_safe}/${run_time}"
-  [ -e "$RESULT_DIR" ] && RESULT_DIR="${RESULT_DIR}-$$"
-  OUT_DIR="${RESULT_DIR}/raw"
-  mkdir -p "$OUT_DIR"
-  RESULT_CSV="${RESULT_DIR}/GuideLLM_text_bench-${model_safe}.csv"
-  LOG_FILE="${RESULT_DIR}/GuideLLM_text_bench-${model_safe}.log"
-  exec > >(tee "$LOG_FILE") 2>&1
+  archive_begin "$SCRIPT_DIR" "$MODEL_NAME" bench "GuideLLM_text_bench" || {
+    echo "ERROR: cannot create results directory" >&2
+    exit 1
+  }
 
   if [ "$auto_detected" -eq 1 ]; then
     echo "Auto-detected model: $MODEL_NAME"

@@ -45,6 +45,10 @@
 
 set -o pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
+# shellcheck source=log_utils.sh
+source "${SCRIPT_DIR}/log_utils.sh" || { echo "ERROR: log_utils.sh not found next to $0" >&2; exit 1; }
+
 # ============================================================================
 # I. Global configuration
 # ============================================================================
@@ -1292,23 +1296,6 @@ print_summary() {
     fi
 }
 
-setup_results() {
-    local script_dir results_root run_date run_time model_safe
-    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
-    results_root="${RESULTS_DIR:-${script_dir}/results}"
-    run_date="$(date +%Y%m%d)"
-    run_time="$(date +%H%M%S)"
-    model_safe="${MODEL:-_unknown}"
-    model_safe="${model_safe//\//_}"
-    model_safe="${model_safe// /_}"
-    RESULT_DIR="${results_root}/${run_date}/${model_safe}/${run_time}"
-    [ -e "$RESULT_DIR" ] && RESULT_DIR="${RESULT_DIR}-$$"
-    mkdir -p "$RESULT_DIR"
-    LOG_FILE="${RESULT_DIR}/vllm_api_test.log"
-    exec > >(tee "$LOG_FILE") 2>&1
-    echo "Log: $LOG_FILE"
-}
-
 main() {
     parse_args "$@"
 
@@ -1316,7 +1303,11 @@ main() {
     local model_source
     model_source=$(resolve_model)
 
-    setup_results
+    archive_begin "$SCRIPT_DIR" "$MODEL" log "vllm_api_test" || {
+        echo "ERROR: cannot create results directory" >&2
+        exit 1
+    }
+    echo "Log: $LOG_FILE"
     print_banner "$model_source"
 
     run_all_tests

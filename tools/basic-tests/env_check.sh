@@ -33,6 +33,12 @@
 set -o pipefail
 export LC_ALL=C
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
+if [ -f "${SCRIPT_DIR}/log_utils.sh" ]; then
+    # shellcheck source=log_utils.sh
+    . "${SCRIPT_DIR}/log_utils.sh"
+fi
+
 # ===== Check list (add/remove freely; position = output order) =====
 CHECK_LIST=(python pip ca_certs vllm vllm_ascend modelslim lmcache guidellm cann npu)
 
@@ -376,31 +382,14 @@ print_summary() {
     [ "$FAIL" -eq 0 ]
 }
 
-setup_logging() {
-    local script_dir results_root run_date run_time model_safe
-    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
-    results_root="${RESULTS_DIR:-${script_dir}/results}"
-    run_date="$(date +%Y%m%d)"
-    run_time="$(date +%H%M%S)"
-    model_safe="${VLLM_MODEL:-_host}"
-    model_safe="${model_safe//\//_}"
-    model_safe="${model_safe// /_}"
-    RESULT_DIR="${results_root}/${run_date}/${model_safe}/${run_time}"
-    [ -e "$RESULT_DIR" ] && RESULT_DIR="${RESULT_DIR}-$$"
-    LOG_FILE="${RESULT_DIR}/env_check.log"
-    # Best-effort: container / read-only hosts must still be able to run the check.
-    if command -v tee >/dev/null 2>&1 && mkdir -p "$RESULT_DIR" 2>/dev/null && : > "$LOG_FILE" 2>/dev/null; then
-        exec > >(tee "$LOG_FILE") 2>&1
-    else
-        LOG_FILE=""
-    fi
-}
-
 main() {
     setup_colors
     parse_args "$@"
     load_ascend_env
-    setup_logging
+    # Best-effort: container / stdin runs may not have log_utils.sh or a writable dir.
+    if command -v tee >/dev/null 2>&1 && declare -F archive_begin >/dev/null 2>&1; then
+        archive_begin "$SCRIPT_DIR" "${VLLM_MODEL:-_host}" log "env_check" || LOG_FILE=""
+    fi
     print_header
     run_checks
     local rc=0

@@ -185,7 +185,7 @@ build_curl_display() {
         lines+=("curl -X $method $url")
     fi
 
-    [ -n "$API_KEY" ] && lines+=("-H \"Authorization: Bearer $API_KEY\"")
+    [ -n "$API_KEY" ] && lines+=("-H \"Authorization: Bearer ***\"")
     [ -n "$data" ]    && lines+=("-H \"Content-Type: application/json\"")
     [ -n "$data" ]    && lines+=("-d '$data'")
 
@@ -1129,22 +1129,30 @@ Dependencies:
   bash 4.0+, curl
   optional: jq (for JSON structure validation and precise field extraction, recommended)
 EOF
-    exit 0
+    exit "${1:-0}"
 }
 
 parse_args() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            -u|--url)     BASE_URL="$2"; shift 2 ;;
-            -m|--model)   MODEL="$2"; shift 2 ;;
-            -k|--key)     API_KEY="$2"; shift 2 ;;
-            -t|--timeout) TIMEOUT="$2"; shift 2 ;;
+            -u|--url)
+                [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; print_usage 2; }
+                BASE_URL="$2"; shift 2 ;;
+            -m|--model)
+                [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; print_usage 2; }
+                MODEL="$2"; shift 2 ;;
+            -k|--key)
+                [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; print_usage 2; }
+                API_KEY="$2"; shift 2 ;;
+            -t|--timeout)
+                [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; print_usage 2; }
+                TIMEOUT="$2"; shift 2 ;;
             -v|--verbose) VERBOSE=true; shift ;;
             --stream)     STREAM_TEST=true; shift ;;
             --errors)     ERROR_TEST=true; shift ;;
             --all)        STREAM_TEST=true; ERROR_TEST=true; shift ;;
-            -h|--help)    print_usage ;;
-            *)            echo "Unknown option: $1"; print_usage ;;
+            -h|--help)    print_usage 0 ;;
+            *)            echo "Unknown option: $1" >&2; print_usage 2 ;;
         esac
     done
 }

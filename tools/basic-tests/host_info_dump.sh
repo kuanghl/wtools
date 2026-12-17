@@ -106,15 +106,21 @@ collect_memory() {
 
 # Returns: "dev:size(model)[TYPE]; ..."  -- SSD / HDD auto-detected
 collect_disk() {
-    local result="" first=1 name size model rota dtype
-    while read -r name size model rota; do
+    local result="" first=1 line name size model rota dtype
+    while IFS= read -r line; do
+        # -P emits KEY="value" pairs, so spaces in MODEL stay in one field.
+        name=$(printf '%s\n' "$line" | sed -n 's/^NAME="\([^"]*\)".*/\1/p')
+        size=$(printf '%s\n' "$line" | sed -n 's/.* SIZE="\([^"]*\)".*/\1/p')
+        model=$(printf '%s\n' "$line" | sed -n 's/.* MODEL="\([^"]*\)".*/\1/p')
+        rota=$(printf '%s\n' "$line" | sed -n 's/.* ROTA="\([^"]*\)".*/\1/p')
+        [ -n "$name" ] || continue
         dtype="SSD"; [ "$rota" = "1" ] && dtype="HDD"
         [ -z "$model" ] && model="unknown-model"
         [ "$first" = 1 ] || result+="; "
         result+="${name}:${size}(${model})[${dtype}]"
         first=0
-    done < <(safe_cmd lsblk -d -n -o NAME,SIZE,MODEL,ROTA \
-                | grep -Ev '^(loop|sr|ram|zram)')
+    done < <(safe_cmd lsblk -d -n -P -o NAME,SIZE,MODEL,ROTA \
+                | grep -Ev '^NAME="(loop|sr|ram|zram)')
     echo "${result:-none detected}"
 }
 

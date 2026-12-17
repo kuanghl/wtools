@@ -17,12 +17,9 @@
 #   MEAN_OUT_TPS_PER_REQ = 1000 / mean_tpot_ms
 #   P99_OUT_TPS_PER_REQ  = 1000 / p99_tpot_ms
 #
-# Inspect a single run:
-#   jq 'keys' /tmp/guidellm/bench_in128_out1024_c1.json
-#   jq '.benchmarks[0] | keys' /tmp/guidellm/bench_in128_out1024_c1.json
-# Check CSV:
-#   column -t -s, /tmp/GuideLLM_text_bench-<model_name>.csv
-#
+# Results are archived under results/<date>/<model>/<time>/ (override: RESULTS_DIR):
+#   <CSV>.csv, <CSV>.log, raw/bench_in128_out1024_c1.json
+
 
 set -u
 
@@ -248,25 +245,46 @@ run_all_profiles() {
 # ---------------------------------- Main ----------------------------------
 
 main() {
+  local auto_detected=0
   # Auto-detect model if not specified
   if [ -z "$MODEL_NAME" ]; then
     MODEL_NAME=$(detect_model)
-    if [ -n "$MODEL_NAME" ]; then
-      echo "Auto-detected model: $MODEL_NAME"
-    else
+    if [ -z "$MODEL_NAME" ]; then
       echo "ERROR: No model specified and auto-detection failed"
       echo "Set VLLM_MODEL environment variable or use -m option"
       exit 1
     fi
+    auto_detected=1
   fi
   LOCAL_MODEL_PATH="${LOCAL_MODEL_PATH:-/models/${MODEL_NAME}}"
-  RESULT_CSV="/tmp/GuideLLM_text_bench-${MODEL_NAME}.csv"
 
+  # Archive artifacts by date/model/run under tools/basic-tests/results
+  local script_dir results_root run_date run_time model_safe
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
+  results_root="${RESULTS_DIR:-${script_dir}/results}"
+  run_date="$(date +%Y%m%d)"
+  run_time="$(date +%H%M%S)"
+  model_safe="${MODEL_NAME//\//_}"
+  model_safe="${model_safe// /_}"
+  RESULT_DIR="${results_root}/${run_date}/${model_safe}/${run_time}"
+  [ -e "$RESULT_DIR" ] && RESULT_DIR="${RESULT_DIR}-$$"
+  OUT_DIR="${RESULT_DIR}/raw"
+  mkdir -p "$OUT_DIR"
+  RESULT_CSV="${RESULT_DIR}/GuideLLM_text_bench-${model_safe}.csv"
+  LOG_FILE="${RESULT_DIR}/GuideLLM_text_bench-${model_safe}.log"
+  exec > >(tee "$LOG_FILE") 2>&1
+
+  if [ "$auto_detected" -eq 1 ]; then
+    echo "Auto-detected model: $MODEL_NAME"
+  fi
+  echo "Results dir: $RESULT_DIR"
   init_csv
   run_all_profiles
 
   echo
-  echo "Results saved to: $RESULT_CSV"
+  echo "Results saved to: $RESULT_DIR"
+  echo "  CSV: $RESULT_CSV"
+  echo "  Log: $LOG_FILE"
   column -t -s, "$RESULT_CSV" 2>/dev/null || cat "$RESULT_CSV"
 }
 

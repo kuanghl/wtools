@@ -455,7 +455,28 @@ emit_memory() {
     csv_row "Memory" "$mem_cfg" "—"
 }
 
+setup_output() {
+    local script_dir results_root run_date run_time model_safe
+    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
+    results_root="${RESULTS_DIR:-${script_dir}/results}"
+    run_date="$(date +%Y%m%d)"
+    run_time="$(date +%H%M%S)"
+    model_safe="${VLLM_MODEL:-_host}"
+    model_safe="${model_safe//\//_}"
+    model_safe="${model_safe// /_}"
+    RESULT_DIR="${results_root}/${run_date}/${model_safe}/${run_time}"
+    [ -e "$RESULT_DIR" ] && RESULT_DIR="${RESULT_DIR}-$$"
+    CSV_FILE="${RESULT_DIR}/host_info.csv"
+    # Best-effort: keep stdout usable as CSV even on read-only hosts.
+    if command -v tee >/dev/null 2>&1 && mkdir -p "$RESULT_DIR" 2>/dev/null && : > "$CSV_FILE" 2>/dev/null; then
+        exec > >(tee "$CSV_FILE")
+    else
+        CSV_FILE=""
+    fi
+}
+
 main() {
+    setup_output
     # Emit a UTF-8 BOM so Windows Excel recognizes the encoding correctly
     printf '\xEF\xBB\xBF'
     csv_row "Item" "Config" "Note"
@@ -489,6 +510,8 @@ main() {
 
     # Collection date
     csv_row "Collect Date" "$(date '+%Y-%m-%d %H:%M:%S')" "—"
+
+    [ -n "${CSV_FILE:-}" ] && echo "CSV saved to: $CSV_FILE" >&2
 }
 
 main "$@"

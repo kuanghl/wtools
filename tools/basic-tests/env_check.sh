@@ -376,13 +376,37 @@ print_summary() {
     [ "$FAIL" -eq 0 ]
 }
 
+setup_logging() {
+    local script_dir results_root run_date run_time model_safe
+    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
+    results_root="${RESULTS_DIR:-${script_dir}/results}"
+    run_date="$(date +%Y%m%d)"
+    run_time="$(date +%H%M%S)"
+    model_safe="${VLLM_MODEL:-_host}"
+    model_safe="${model_safe//\//_}"
+    model_safe="${model_safe// /_}"
+    RESULT_DIR="${results_root}/${run_date}/${model_safe}/${run_time}"
+    [ -e "$RESULT_DIR" ] && RESULT_DIR="${RESULT_DIR}-$$"
+    LOG_FILE="${RESULT_DIR}/env_check.log"
+    # Best-effort: container / read-only hosts must still be able to run the check.
+    if command -v tee >/dev/null 2>&1 && mkdir -p "$RESULT_DIR" 2>/dev/null && : > "$LOG_FILE" 2>/dev/null; then
+        exec > >(tee "$LOG_FILE") 2>&1
+    else
+        LOG_FILE=""
+    fi
+}
+
 main() {
     setup_colors
     parse_args "$@"
     load_ascend_env
+    setup_logging
     print_header
     run_checks
-    print_summary
+    local rc=0
+    print_summary || rc=$?
+    [ -n "${LOG_FILE:-}" ] && echo "Log saved to: $LOG_FILE"
+    return "$rc"
 }
 
 main "$@"

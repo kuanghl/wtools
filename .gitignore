@@ -3,5 +3,6 @@ _cache
 guidellm-env
 CentOS-WSL/
 tools/build-wsl/run/installers/*.list
+tools/basic-tests/results/
 output/
 dist/

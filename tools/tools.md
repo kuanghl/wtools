@@ -117,8 +117,26 @@ bash vllm_api_test.sh
 bash vllm_bench_test.sh
 
 # guidellm bench测试，模型推理需先启动
-bash vllm_bench_test.sh
+bash guidellm_bench_test.sh
+bash guidellm_image_bench_test.sh
 ```
+
+测试结果与日志默认按日期/模型/每次运行时间归档到 `basic-tests/results/<YYYYMMDD>/<model>/<HHMMSS>/`（每个脚本一次运行一个目录，可用 `RESULTS_DIR=/path` 覆盖）：
+
+```text
+results/20261217/Qwen3.8-27B/153000/
+  vLLM_text_bench-Qwen3.8-27B.csv / .log
+  raw/bench_*.json
+results/20261217/Qwen3.8-27B/153500/
+  GuideLLM_text_bench-Qwen3.8-27B.csv / .log
+  raw/bench_*.json
+results/20261217/Qwen3.8-27B/154000/
+  vllm_api_test.log
+```
+
+图片 bench 对应 `vLLM_image_bench-*.csv/.log`、`GuideLLM_image_bench-*.csv/.log`。
+
+`env_check.sh` 日志和 `host_info_dump.sh` 的 CSV 也会保存；未设置 `VLLM_MODEL` 时归到 `_host` 目录。终端仍会正常打印输出。
 
 2. 量化指南
 

@@ -25,10 +25,6 @@ set -o pipefail
 export LC_ALL=C
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
-if [ -f "${SCRIPT_DIR}/log_utils.sh" ]; then
-    # shellcheck source=log_utils.sh
-    . "${SCRIPT_DIR}/log_utils.sh"
-fi
 
 # ============================================================================
 # I. Generic utilities
@@ -461,10 +457,28 @@ emit_memory() {
     csv_row "Memory" "$mem_cfg" "—"
 }
 
+# Create results/<date>/<model>/<time>/ and tee CSV stdout to a file.
+setup_archive() {
+    local model="$1" prefix="$2"
+    local results_root safe
+    results_root="${RESULTS_DIR:-${SCRIPT_DIR}/results}"
+    safe="${model:-_unknown}"
+    safe="${safe//\//_}"
+    safe="${safe// /_}"
+    RESULT_DIR="${results_root}/$(date +%Y%m%d)/${safe}/$(date +%H%M%S)"
+    [ -e "$RESULT_DIR" ] && RESULT_DIR="${RESULT_DIR}-$$"
+    mkdir -p "$RESULT_DIR" || return 1
+    CSV_FILE="${RESULT_DIR}/${prefix}.csv"
+    if command -v tee >/dev/null 2>&1; then
+        exec > >(tee "$CSV_FILE")
+    fi
+    return 0
+}
+
 main() {
     # Best-effort: keep stdout usable as CSV even on read-only hosts.
-    if command -v tee >/dev/null 2>&1 && declare -F archive_begin >/dev/null 2>&1; then
-        archive_begin "$SCRIPT_DIR" "${VLLM_MODEL:-_host}" csv "host_info" || CSV_FILE=""
+    if command -v tee >/dev/null 2>&1; then
+        setup_archive "${VLLM_MODEL:-_host}" "host_info" || CSV_FILE=""
     fi
     # Emit a UTF-8 BOM so Windows Excel recognizes the encoding correctly
     printf '\xEF\xBB\xBF'

@@ -46,8 +46,6 @@
 set -o pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
-# shellcheck source=log_utils.sh
-source "${SCRIPT_DIR}/log_utils.sh" || { echo "ERROR: log_utils.sh not found next to $0" >&2; exit 1; }
 
 # ============================================================================
 # I. Global configuration
@@ -1296,6 +1294,24 @@ print_summary() {
     fi
 }
 
+# Create results/<date>/<model>/<time>/ and capture output to a log.
+setup_archive() {
+    local model="$1" prefix="$2"
+    local results_root safe
+    results_root="${RESULTS_DIR:-${SCRIPT_DIR}/results}"
+    safe="${model:-_unknown}"
+    safe="${safe//\//_}"
+    safe="${safe// /_}"
+    RESULT_DIR="${results_root}/$(date +%Y%m%d)/${safe}/$(date +%H%M%S)"
+    [ -e "$RESULT_DIR" ] && RESULT_DIR="${RESULT_DIR}-$$"
+    mkdir -p "$RESULT_DIR" || return 1
+    LOG_FILE="${RESULT_DIR}/${prefix}.log"
+    if command -v tee >/dev/null 2>&1; then
+        exec > >(tee "$LOG_FILE") 2>&1
+    fi
+    return 0
+}
+
 main() {
     parse_args "$@"
 
@@ -1303,7 +1319,7 @@ main() {
     local model_source
     model_source=$(resolve_model)
 
-    archive_begin "$SCRIPT_DIR" "$MODEL" log "vllm_api_test" || {
+    setup_archive "$MODEL" "vllm_api_test" || {
         echo "ERROR: cannot create results directory" >&2
         exit 1
     }

@@ -24,8 +24,6 @@
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
-# shellcheck source=log_utils.sh
-source "${SCRIPT_DIR}/log_utils.sh" || { echo "ERROR: log_utils.sh not found next to $0" >&2; exit 1; }
 
 # ----------------------------- Configuration ------------------------------
 
@@ -66,6 +64,26 @@ CSV_HEADER="input_len,output_len,concurrency,completed,incomplete,failed,duratio
 init_csv() {
   echo "$CSV_HEADER" > "$RESULT_CSV"
   mkdir -p "$OUT_DIR"
+}
+
+# Create results/<date>/<model>/<time>/ and capture stdout/stderr to a log.
+setup_archive() {
+  local model="$1" prefix="$2"
+  local results_root safe
+  results_root="${RESULTS_DIR:-${SCRIPT_DIR}/results}"
+  safe="${model:-_unknown}"
+  safe="${safe//\//_}"
+  safe="${safe// /_}"
+  RESULT_DIR="${results_root}/$(date +%Y%m%d)/${safe}/$(date +%H%M%S)"
+  [ -e "$RESULT_DIR" ] && RESULT_DIR="${RESULT_DIR}-$$"
+  OUT_DIR="${RESULT_DIR}/raw"
+  mkdir -p "$OUT_DIR" || return 1
+  RESULT_CSV="${RESULT_DIR}/${prefix}-${safe}.csv"
+  LOG_FILE="${RESULT_DIR}/${prefix}-${safe}.log"
+  if command -v tee >/dev/null 2>&1; then
+    exec > >(tee "$LOG_FILE") 2>&1
+  fi
+  return 0
 }
 
 has_cmd() { command -v "$1" >/dev/null 2>&1; }
@@ -262,7 +280,7 @@ main() {
   fi
   LOCAL_MODEL_PATH="${LOCAL_MODEL_PATH:-/models/${MODEL_NAME}}"
 
-  archive_begin "$SCRIPT_DIR" "$MODEL_NAME" bench "GuideLLM_text_bench" || {
+  setup_archive "$MODEL_NAME" "GuideLLM_text_bench" || {
     echo "ERROR: cannot create results directory" >&2
     exit 1
   }

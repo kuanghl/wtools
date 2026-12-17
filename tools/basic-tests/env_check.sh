@@ -34,10 +34,6 @@ set -o pipefail
 export LC_ALL=C
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
-if [ -f "${SCRIPT_DIR}/log_utils.sh" ]; then
-    # shellcheck source=log_utils.sh
-    . "${SCRIPT_DIR}/log_utils.sh"
-fi
 
 # ===== Check list (add/remove freely; position = output order) =====
 CHECK_LIST=(python pip ca_certs vllm vllm_ascend modelslim lmcache guidellm cann npu)
@@ -382,13 +378,31 @@ print_summary() {
     [ "$FAIL" -eq 0 ]
 }
 
+# Create results/<date>/<model>/<time>/ and capture output to a log.
+setup_archive() {
+    local model="$1" prefix="$2"
+    local results_root safe
+    results_root="${RESULTS_DIR:-${SCRIPT_DIR}/results}"
+    safe="${model:-_unknown}"
+    safe="${safe//\//_}"
+    safe="${safe// /_}"
+    RESULT_DIR="${results_root}/$(date +%Y%m%d)/${safe}/$(date +%H%M%S)"
+    [ -e "$RESULT_DIR" ] && RESULT_DIR="${RESULT_DIR}-$$"
+    mkdir -p "$RESULT_DIR" || return 1
+    LOG_FILE="${RESULT_DIR}/${prefix}.log"
+    if command -v tee >/dev/null 2>&1; then
+        exec > >(tee "$LOG_FILE") 2>&1
+    fi
+    return 0
+}
+
 main() {
     setup_colors
     parse_args "$@"
     load_ascend_env
-    # Best-effort: container / stdin runs may not have log_utils.sh or a writable dir.
-    if command -v tee >/dev/null 2>&1 && declare -F archive_begin >/dev/null 2>&1; then
-        archive_begin "$SCRIPT_DIR" "${VLLM_MODEL:-_host}" log "env_check" || LOG_FILE=""
+    # Best-effort: container / stdin runs may not have a writable dir.
+    if command -v tee >/dev/null 2>&1; then
+        setup_archive "${VLLM_MODEL:-_host}" "env_check" || LOG_FILE=""
     fi
     print_header
     run_checks

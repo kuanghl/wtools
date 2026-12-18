@@ -98,6 +98,27 @@ gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-CentOS-7
 enabled=0
 EOF
 
+# Configure Alibaba Cloud SCLo mirrors (devtoolset/gcc upgrades)
+wget --no-verbose https://www.centos.org/keys/RPM-GPG-KEY-CentOS-SIG-SCLo -O RPM-GPG-KEY-CentOS-SIG-SCLo
+sudo cp -f RPM-GPG-KEY-CentOS-SIG-SCLo rootfs/etc/pki/rpm-gpg/RPM-GPG-KEY-CentOS-SIG-SCLo
+rm -f RPM-GPG-KEY-CentOS-SIG-SCLo
+sudo tee rootfs/etc/yum.repos.d/CentOS-SCLo-scl-rh.repo > /dev/null << 'EOF'
+[centos-sclo-rh]
+name=CentOS-7.9.2009 - SCLo rh
+baseurl=https://mirrors.aliyun.com/centos/7.9.2009/sclo/$basearch/rh/
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-CentOS-SIG-SCLo
+enabled=1
+EOF
+sudo tee rootfs/etc/yum.repos.d/CentOS-SCLo-scl.repo > /dev/null << 'EOF'
+[centos-sclo-sclo]
+name=CentOS-7.9.2009 - SCLo sclo
+baseurl=https://mirrors.aliyun.com/centos/7.9.2009/sclo/$basearch/sclo/
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-CentOS-SIG-SCLo
+enabled=1
+EOF
+
 # Create a tar.gz of the rootfs
 sudo tar -zcpf rootfs.tar.gz -C ./rootfs .
 sudo chown "$(id -un)" rootfs.tar.gz

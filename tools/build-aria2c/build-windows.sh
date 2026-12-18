@@ -32,7 +32,9 @@ export NM=gcc-nm
 # ================================================================
 # 3. 编译与链接配置
 # ================================================================
-export CFLAGS="-O2 -flto=auto -ffat-lto-objects -DCARES_STATICLIB"
+# MSYS2 gmp.h defaults to dllimport declarations; GMP_STATICLIB makes it use
+# plain symbols so -all-static can link against libgmp.a (same as CARES_STATICLIB).
+export CFLAGS="-O2 -flto=auto -ffat-lto-objects -DCARES_STATICLIB -DGMP_STATICLIB"
 export CXXFLAGS="$CFLAGS"
 export LDFLAGS="-flto=auto -static -static-libgcc -static-libstdc++"
 

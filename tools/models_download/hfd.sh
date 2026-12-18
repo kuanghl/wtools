@@ -12,7 +12,7 @@ human() {
 display_help() {
     cat << EOF
 Usage:
-  hfd <REPO_ID> [--include include_pattern1 include_pattern2 ...] [--exclude exclude_pattern1 exclude_pattern2 ...] [--hf_username username] [--hf_token token] [--tool aria2c|wget] [-x threads] [-j jobs] [--dataset] [--local-dir path] [--revision rev]
+  hfd <REPO_ID> [--include include_pattern1 include_pattern2 ...] [--exclude exclude_pattern1 exclude_pattern2 ...] [--hf_username username] [--hf_token token] [--tool aria2c|wget] [-x threads] [-j jobs] [-l rate] [--dataset] [--local-dir path] [--revision rev]
 
 Description:
   Downloads a model or dataset from Hugging Face using the provided repo ID.
@@ -30,6 +30,8 @@ Options:
   --tool          (Optional) Download tool to use: aria2c (default) or wget.
   -x              (Optional) Connections per server for aria2c (default: 4; aria2c caps at 16).
   -j              (Optional) Concurrent downloads for aria2c (default: 5, max: 1024).
+  -l, --limit-rate (Optional) Total download speed limit for the whole task,
+                  e.g. 500K, 10M or 1G (default: unlimited).
   --dataset       (Optional) Flag to indicate downloading a dataset.
   --local-dir     (Optional) Directory path to store the downloaded data.
                              Defaults to the current directory with a subdirectory named 'repo_name'
@@ -42,6 +44,7 @@ Example:
   hfd meta-llama/Llama-2-7b --hf_username myuser --hf_token mytoken -x 4
   hfd lavita/medical-qa-shared-task-v1-toy --dataset
   hfd bartowski/Phi-3.5-mini-instruct-exl2 --revision 5_0
+  hfd meta-llama/Llama-2-7b --limit-rate 20M
 EOF
     exit 1
 }
@@ -55,6 +58,7 @@ shift
 TOOL="aria2c"
 THREADS=4
 CONCURRENT=5
+LIMIT_RATE=""
 MAX_THREADS=1024
 MAX_CONCURRENT=1024
 ARIA2_MAX_X=16
@@ -65,6 +69,10 @@ REVISION="main"
 
 validate_number() {
     [[ "$2" =~ ^[1-9][0-9]*$ && "$2" -le "$3" ]] || { printf "%b[Error] %s must be 1-%s%b\n" "$RED" "$1" "$3" "$NC"; exit 1; }
+}
+
+validate_rate() {
+    [[ "$2" =~ ^[1-9][0-9]*[KkMmGg]?$ ]] || { printf "%b[Error] %s must be a positive size like 500K, 10M or 1G%b\n" "$RED" "$1" "$NC"; exit 1; }
 }
 
 # Argument parsing
@@ -79,6 +87,11 @@ while [[ $# -gt 0 ]]; do
             TOOL="$2"; shift 2 ;;
         -x) validate_number "threads (-x)" "$2" "$MAX_THREADS"; THREADS="$2"; shift 2 ;;
         -j) validate_number "concurrent downloads (-j)" "$2" "$MAX_CONCURRENT"; CONCURRENT="$2"; shift 2 ;;
+        -l|--limit-rate)
+            [[ $# -ge 2 ]] || { printf "%b[Error] %s requires a value%b\n" "$RED" "$1" "$NC"; exit 1; }
+            validate_rate "limit-rate" "$2"
+            LIMIT_RATE="$(printf '%s' "$2" | tr '[:lower:]' '[:upper:]')"
+            shift 2 ;;
         --dataset) DATASET=1; shift ;;
         --local-dir) LOCAL_DIR="$2"; shift 2 ;;
         --revision) REVISION="$2"; shift 2 ;;
@@ -108,6 +121,16 @@ if [[ "$TOOL" == "aria2c" ]] && (( THREADS > ARIA2_MAX_X )); then
     EFFECTIVE_THREADS=$ARIA2_MAX_X
     printf "%b[Note] aria2c limits -x to %d per server; using -x %d (raise -j for more concurrency).%b\n" \
         "$DIM" "$ARIA2_MAX_X" "$EFFECTIVE_THREADS" "$NC"
+fi
+
+# Rate limit applies to the whole task: aria2c overall limit; wget is serial.
+LIMIT_ARGS=()
+if [[ -n "$LIMIT_RATE" ]]; then
+    if [[ "$TOOL" == "aria2c" ]]; then
+        LIMIT_ARGS=(--max-overall-download-limit="$LIMIT_RATE")
+    else
+        LIMIT_ARGS=(--limit-rate="$LIMIT_RATE")
+    fi
 fi
 
 LOCAL_DIR="${LOCAL_DIR:-${REPO_ID#*/}}"
@@ -408,6 +431,7 @@ fi
 # "Resuming" if any data is already on disk (completed files or a partial), else a fresh start.
 verb="Downloading"; [[ -n "$(find . -type f ! -path './.hfd/*' -print -quit 2>/dev/null)" ]] && verb="Resuming"
 printf "%s %s %s to %s  ·  Ctrl+C to stop, re-run to resume\n" "$verb" "$TOTAL_FILES" "$FILE_NOUN" "$LOCAL_DIR"
+[[ -n "$LIMIT_RATE" ]] && printf "%bLimit rate: %s/s (whole task)%b\n" "$DIM" "$LIMIT_RATE" "$NC"
 
 # Silence native per-file output (logged to .hfd/download.log) so the monitor owns one
 # clean line. Refresh every 1s, backing off for huge repos where the walk gets expensive.
@@ -418,10 +442,10 @@ trap 'kill "$MON_PID" 2>/dev/null' EXIT
 
 if [[ "$TOOL" == "aria2c" ]]; then
     aria2c --quiet=true --log=.hfd/download.log --log-level=error --file-allocation=none \
-        -x "$EFFECTIVE_THREADS" -j "$CONCURRENT" -s "$EFFECTIVE_THREADS" -k 1M -c -i "$fileslist_file" >/dev/null
+        -x "$EFFECTIVE_THREADS" -j "$CONCURRENT" -s "$EFFECTIVE_THREADS" -k 1M -c "${LIMIT_ARGS[@]}" -i "$fileslist_file" >/dev/null
     status=$?
 else
-    wget -x -nH --cut-dirs="$CUT_DIRS" ${HF_TOKEN:+--header="Authorization: Bearer $HF_TOKEN"} \
+    wget -x -nH --cut-dirs="$CUT_DIRS" ${HF_TOKEN:+--header="Authorization: Bearer $HF_TOKEN"} "${LIMIT_ARGS[@]}" \
         --input-file="$fileslist_file" --continue -nv -o .hfd/download.log
     status=$?
 fi

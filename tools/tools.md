@@ -14,6 +14,7 @@ export PATH="$(pwd)/aarch64/bin:$PATH"
 # 安装证书并aria2c 验证，容器内需要操作export SSL_CERT_FILE
 yum install -y ca-certificates
 update-ca-trust
+export PATH="$(pwd)/aarch64/bin:$PATH"
 export SSL_CERT_FILE=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
 aria2c --check-certificate=true https://www.modelscope.cn
 
@@ -23,31 +24,33 @@ aria2c --check-certificate=true https://www.modelscope.cn
 # -x/-j 上限提高到 1024；aria2c 单服务器 -x 硬上限 16，超过会自动收敛到 16
 # 多核机器建议 -x 16 -j $(nproc)（-j 控制并发文件数，-x 控制单文件连接数）
 # Flash-Next-w8a8-mtp 与 27B-w8a8-mxfp8 仓库的 tokenizer.json 是坏的，排除以免 resume 时覆盖手工修复版
-bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp -x 16 -j $(nproc) --local-dir /models/Qwen3.8-Flash-Next-w8a8-mtp --exclude 'tokenizer.json'
+bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp -x 16 -j $(nproc) --local-dir /data1/models/Qwen3.8-Flash-Next-w8a8-mtp --exclude 'tokenizer.json'
 
 # Qwen3.8-27B
-bash msd.sh Qwen/Qwen3.8-27B -x 16 -j $(nproc) --local-dir /models/Qwen3.8-27B
+bash msd.sh Qwen/Qwen3.8-27B -x 16 -j $(nproc) --local-dir /data1/models/Qwen3.8-27B
 
 # Qwen3.8-27B-w8a8
-bash msd.sh Eco-Tech/Qwen3.8-27B-w8a8 -x 16 -j $(nproc) --local-dir /models/Qwen3.8-27B-w8a8
+bash msd.sh Eco-Tech/Qwen3.8-27B-w8a8 -x 16 -j $(nproc) --local-dir /data1/models/Qwen3.8-27B-w8a8
 
 # Qwen3.8-27B-w8a8-mxfp8（仓库 tokenizer.json 是坏的，排除以免覆盖手工修复版）
-bash msd.sh Eco-Tech/Qwen3.8-27B-w8a8-mxfp8 -x 16 -j $(nproc) --local-dir /models/Qwen3.8-27B-w8a8-mxfp8 --exclude 'tokenizer.json'
+bash msd.sh Eco-Tech/Qwen3.8-27B-w8a8-mxfp8 -x 16 -j $(nproc) --local-dir /data1/models/Qwen3.8-27B-w8a8-mxfp8 --exclude 'tokenizer.json'
 
 # Qwen3.8-Flash-Next
-bash msd.sh Qwen/Qwen3.8-Flash-Next -x 16 -j $(nproc) --local-dir /models/Qwen3.8-Flash-Next
+bash msd.sh Qwen/Qwen3.8-Flash-Next -x 16 -j $(nproc) --local-dir /data1/models/Qwen3.8-Flash-Next
 
 # Qwen3.8-Flash-Next-w4a8
-bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w4a8 -x 16 -j $(nproc) --local-dir /models/Qwen3.8-Flash-Next-w4a8
+bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w4a8 -x 16 -j $(nproc) --local-dir /data1/models/Qwen3.8-Flash-Next-w4a8
 
 # Qwen3.8-Flash-Next-w8a8-mtp
-bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp -x 16 -j $(nproc) --local-dir /models/Qwen3.8-Flash-Next-w8a8-mtp
+bash msd.sh Eco-Tech/Qwen3.8-Flash-Next-w8a8-mtp -x 16 -j $(nproc) --local-dir /data1/models/Qwen3.8-Flash-Next-w8a8-mtp
 
 # Qwen3.5-35B-A3B-w8a8-mtp
-bash msd.sh Eco-Tech/Qwen3.5-35B-A3B-w8a8-mtp -x 16 -j $(nproc) --local-dir /models/Qwen3.5-35B-A3B-w8a8-mtp
+bash msd.sh Eco-Tech/Qwen3.5-35B-A3B-w8a8-mtp -x 16 -j $(nproc) --local-dir /data1/models/Qwen3.5-35B-A3B-w8a8-mtp
 
-# Qwen4-35B-A3B
-bash msd.sh Qwen/Qwen4-35B-A3B -x 16 -j $(nproc) --local-dir /models/Qwen4-35B-A3B
+# Qwen4-35B-A3B, -l 30M 限制下载速度到 30MB/s
+bash msd.sh Qwen/Qwen4-35B-A3B -x 16 -j $(nproc) --local-dir /data1/models/Qwen4-35B-A3B -l 30M
+bash msd.sh Eco-Tech/Qwen4-35B-A3B-w4a8c8 -x 16 -j $(nproc) --local-dir /data1/models/Qwen4-35B-A3B-w4a8c8
+bash msd.sh Eco-Tech/Qwen4-35B-A3B-w4a8 -x 16 -j $(nproc) --local-dir /data1/models/Qwen4-35B-A3B-w4a8
 
 # MiniMax-H3 FL2VA/Ref2VA
 bash msd.sh MiniMax/MiniMax-H3 \
@@ -56,7 +59,7 @@ bash msd.sh MiniMax/MiniMax-H3 \
             'text_encoder/*' 'tokenizer/*' 'transformer/*' 'vae/*' \
             'FL2VA/video_vae/*' 'FL2VA/model_index.json' 'FL2VA/processor/*' 'FL2VA/tokenizer/*' \
   --exclude 'Ref2VA/*' 'transformer_ref/*' 'FL2VA/text_encoder/*' 'FL2VA/transformer/*' 'FL2VA/audio_vae/*' \
-  --local-dir /models/MinimaxH3 -x 16 -j $(nproc)
+  --local-dir /data1/models/MinimaxH3 -x 16 -j $(nproc)
 ```
 
 ## 模型调研

@@ -114,6 +114,10 @@ sudo apt update
 sudo apt install --only-upgrade coreutils
 
 # 下载系统镜像
+# 用户密码列表:
+# user: kuanghl   | password: 123456
+# user: root      | password: root
+# user: root      | password: Koot1q2w3e
 sudo apt install aria2
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/centos-vault/7.9.2009/isos/x86_64/CentOS-7-x86_64-Minimal-2009.iso"                  
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/centos-vault/8.5.2111/isos/x86_64/CentOS-8.5.2111-x86_64-dvd1.iso"                    
@@ -121,7 +125,8 @@ aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/ubun
 # new
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.openanolis.cn/anolis/7.9/isos/GA/x86_64/AnolisOS-7.9-Minimal-x86_64-dvd.iso"                    
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.openanolis.cn/anolis/23.5/isos/GA/x86_64/AnolisOS-23.5-x86_64-dvd.iso"                           
-aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/debian-cd/13.7.0/amd64/iso-dvd/debian-13.7.0-amd64-DVD-1.iso"
+# aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/debian-cd/13.7.0/amd64/iso-dvd/debian-13.7.0-amd64-DVD-1.iso"
+aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/debian-cd/13.8.0/amd64/iso-dvd/debian-13.8.0-amd64-DVD-1.iso"
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/ubuntu-releases/24.04.5.1/ubuntu-24.04.5-live-server-amd64.iso"
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/openeuler/openEuler-24.03-LTS-SP4/ISO/x86_64/openEuler-24.03-LTS-SP4-x86_64-dvd.iso"
 aria2c -x 16 -s 16 -k 1M --file-allocation=none "https://mirrors.nju.edu.cn/rocky/10.3/isos/x86_64/Rocky-10.3-x86_64-minimal.iso"

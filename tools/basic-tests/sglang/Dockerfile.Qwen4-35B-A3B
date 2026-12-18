@@ -1,0 +1,108 @@
+# syntax=docker/dockerfile:1
+# =============================================================================
+# SGLang + Qwen4-35B-A3B on Ascend 910B4 (A2 / arch22 / 2201)
+# Base OS: openEuler 24.03 LTS (via CANN 910B image)
+# =============================================================================
+
+# 基础镜像：openEuler 24.03 + CANN 8.5.1 + 910B 用户态
+# 如需更新 CANN，可替换为 9.1.0-910b-openeuler24.03-py3.12 等 tag
+# 但必须同步调整 torch_npu 版本与之匹配
+FROM quay.io/ascend/cann:8.5.1-910b-openeuler24.03-py3.11
+
+# ---------- 构建参数 ----------
+# SGLang 相关 PR（HEAD 动态变化，无法固定 commit id）
+# PR #55182: Qwen4 Day-0 支持；已知参考 commit: b69214f35e (仅作记录，构建时拉取最新)
+# PR #54155: NPU 适配
+# PR #43102: A2/910B 短上下文优化（可选，按需启用）
+ARG SGLANG_REPO=https://github.com/sgl-project/sglang.git
+ARG SGLANG_PR_DAY0=55182
+ARG SGLANG_PR_NPU=54155
+ARG SGLANG_PR_A2=43102
+
+# sgl-kernel-npu 相关 PR
+# PR #1134: 910B/A2 算子构建；PR #1179: 其依赖的 tilelang backend 基础设施
+# 这两个 PR 的 HEAD 同样动态变化
+ARG KERNEL_REPO=https://github.com/sgl-project/sgl-kernel-npu.git
+ARG KERNEL_PR=1134
+
+# 目标芯片：910B4 属于 ascend910b 系列，SOC_VERSION 使用 ascend910b1
+ARG SOC_VERSION=ascend910b1
+
+# pip 镜像（可按需替换为内部源）
+ARG PIP_INDEX_URL=https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple
+
+# ---------- 基础环境 ----------
+ENV PIP_INDEX_URL=${PIP_INDEX_URL} \
+    ASCEND_HOME_PATH=/usr/local/Ascend/ascend-toolkit/latest \
+    SOC_VERSION=${SOC_VERSION} \
+    DEVICE_TYPE=910b
+
+RUN pip config set global.index-url ${PIP_INDEX_URL} && \
+    yum update -y && \
+    yum install -y git gcc gcc-c++ make cmake ninja-build numactl numactl-devel \
+        jemalloc wget curl patch python3-devel && \
+    yum clean all && \
+    rm -rf /var/cache/yum
+
+# 加载 CANN 环境（每次 RUN 都需要 source）
+SHELL ["/bin/bash", "-c"]
+
+# ---------- 1. 克隆 SGLang 并合并 PR ----------
+WORKDIR /workspace
+
+RUN source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
+    git clone --filter=blob:none ${SGLANG_REPO} sglang && \
+    cd sglang && \
+    # 拉取 Qwen4 Day-0 PR (#55182) 到本地分支
+    git fetch origin refs/pull/${SGLANG_PR_DAY0}/head:qwen4-day0 && \
+    git checkout qwen4-day0 && \
+    # 拉取 NPU 适配 PR (#54155) 并合并
+    git fetch origin refs/pull/${SGLANG_PR_NPU}/head:qwen4-npu && \
+    git merge --no-edit qwen4-npu || true && \
+    # 如果有冲突，此处会停下来。需要在构建前手动解决冲突，
+    # 或将已解决冲突的仓库预先推送到内部 git，再修改此 Dockerfile 的 clone 地址。
+    # 这里假设 PR 之间已可自动合并；若不可，请先手动解决后提交到内部分支。
+    git status --short
+
+# 可选：叠加 A2 专用优化 PR #43102
+# 如果不需要短上下文优化，可将下面一段注释掉
+RUN cd /workspace/sglang && \
+    git fetch origin refs/pull/${SGLANG_PR_A2}/head:qwen4-a2 && \
+    git merge --no-edit qwen4-a2 || true
+
+# ---------- 2. 安装 SGLang (NPU 模式) ----------
+RUN cd /workspace/sglang && \
+    source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
+    mv python/pyproject_npu.toml python/pyproject.toml && \
+    pip install -e "python[all_npu]"
+
+# ---------- 3. 构建并安装 sgl-kernel-npu (arch 2201 / 910B) ----------
+WORKDIR /workspace/sgl-kernel-npu
+
+RUN source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
+    git clone --filter=blob:none ${KERNEL_REPO} . && \
+    git fetch origin refs/pull/${KERNEL_PR}/head:kernel-pr && \
+    git checkout kernel-pr && \
+    # 注意：PR #1134 依赖 PR #1179 (tilelang backend)，
+    # 如果构建时提示缺少 tilelang 相关依赖，需要先合并 #1179
+    # git fetch origin refs/pull/1179/head:tilelang && git merge --no-edit tilelang
+    python3 setup.py --arch-version 2201 --ops all --artifact wheel -j$(nproc) && \
+    pip install --no-deps --force-reinstall output/sgl_kernel_npu-*.whl
+
+# ---------- 4. 运行时环境变量 ----------
+ENV PATH="/usr/local/Ascend/ascend-toolkit/latest/bin:${PATH}" \
+    LD_LIBRARY_PATH="/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/devlib:${LD_LIBRARY_PATH}" \
+    PYTHONPATH="/workspace/sglang/python:${PYTHONPATH}"
+
+WORKDIR /workspace
+
+# 默认命令：可按需替换为你的启动脚本
+CMD ["/bin/bash"]
+
+# 可选优化
+# # 叠加 A2 专用补丁
+# # 如果你希望在 A2 上获得更好的短上下文推理性能，可以在完成上述合并后，再合并 PR #43102 的修改。该 PR 的最新提交信息可以通过其分支 feat/qwen4_exp_ascend_a2 获取。
+# # 获取 A2 专用 PR 的代码到本地分支
+# git fetch origin refs/pull/43102/head:qwen4-a2-patch
+# git merge --no-edit qwen4-a2-patch
+# # 同样需要手动解决可能出现的冲突

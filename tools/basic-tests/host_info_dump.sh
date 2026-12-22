@@ -200,7 +200,9 @@ collect_network() {
             default_if="$(safe_cmd awk '$2=="00000000" {print $1; exit}' /proc/net/route)"
         fi
         for iface in "${ifaces[@]}"; do
-            [ "$iface" = "lo" ] && continue
+            case "$iface" in
+                lo|docker*|veth*|br-*|virbr*|tun*|tap*|cni*|flannel*|cali*|kube*) continue ;;
+            esac
             if [ "$no_ip_mode" -eq 1 ]; then
                 [ -n "$default_if" ] && [ "$iface" != "$default_if" ] && continue
                 ip="$host_ips"
@@ -244,23 +246,30 @@ ascend_dmi_field() {
         }'
 }
 
-# Is an Ascend card present: PCI Vendor 19e5 + Device dXXX.
-# Fallbacks cover containers without lspci / host PCI sysfs: NPU device nodes,
-# sysfs PCI ids, npu-smi, ascend-dmi.
-ascend_detect() {
-    local vendor v dev d
-    if has_cmd lspci; then
-        safe_cmd lspci -n -D | grep -iE '19e5:d[0-9a-f]{3}' >/dev/null && return 0
-    fi
+# Count Ascend PCI devices from sysfs (works without lspci).
+ascend_pci_count() {
+    local n=0 vendor v dev
     for vendor in /sys/bus/pci/devices/*/vendor; do
         [ -r "$vendor" ] || continue
         v="$(cat "$vendor" 2>/dev/null)"
         [ "$v" = "0x19e5" ] || continue
         dev="$(cat "${vendor%/vendor}/device" 2>/dev/null)"
         case "$dev" in
-            0xd[0-9a-f][0-9a-f][0-9a-f]) return 0 ;;
+            0xd[0-9a-f][0-9a-f][0-9a-f]) n=$((n + 1)) ;;
         esac
     done
+    echo "$n"
+}
+
+# Is an Ascend card present: PCI Vendor 19e5 + Device dXXX.
+# Fallbacks cover containers without lspci / host PCI sysfs: sysfs PCI ids,
+# NPU device nodes, npu-smi, ascend-dmi.
+ascend_detect() {
+    local d
+    if has_cmd lspci; then
+        safe_cmd lspci -n -D | grep -iE '19e5:d[0-9a-f]{3}' >/dev/null && return 0
+    fi
+    [ "$(ascend_pci_count)" -gt 0 ] && return 0
     for d in /dev/davinci[0-9]*; do
         [ -e "$d" ] && return 0
     done
@@ -315,13 +324,21 @@ ascend_npu_count() {
             | awk -F'|' '/^\| *[0-9]+ +[0-9A-Za-z]/ {n++} END {print n+0}')"
     fi
     if [ -z "$v" ] || [ "$v" = "0" ]; then
+        local from_lspci=0
         for d in /dev/davinci[0-9]*; do
             [ -e "$d" ] && n=$((n + 1))
         done
-        if [ "$n" -gt 0 ]; then
+        if [ "$n" -eq 0 ] && has_cmd lspci; then
+            from_lspci="$(safe_cmd lspci -n -D | grep -icE '19e5:d[0-9a-f]{3}' || true)"
+        fi
+        [ "$n" -eq 0 ] && n="$from_lspci"
+        if [ "${n:-0}" -eq 0 ]; then
+            n="$(ascend_pci_count)"
+        fi
+        if [ "${n:-0}" -gt 0 ]; then
             v="$n"
-        elif has_cmd lspci; then
-            v="$(safe_cmd lspci -n -D | grep -icE '19e5:d[0-9a-f]{3}')"
+        else
+            v="0"
         fi
     fi
     echo "$v"

@@ -3,8 +3,9 @@
 # host_info_dump.sh - Host information summary script
 #
 # Purpose:
-#   Collect OS / kernel / CPU / memory / storage / network / accelerator (NPU)
-#   information and emit it as CSV with three columns: "Item,Config,Note".
+#   Collect OS / kernel / CPU / memory / storage / network / mainboard /
+#   accelerator (NPU) information and emit it as CSV with three columns:
+#   "Item,Config,Note".
 #
 # Naming convention:
 #   Generic collection : collect_*
@@ -52,6 +53,28 @@ collect_os() {
 # Kernel version
 collect_kernel() {
     safe_cmd uname -r
+}
+
+# Read one DMI field; fall back to passwordless sudo when the sysfs file is
+# root-only (e.g. board_serial).
+read_dmi_field() {
+    local name="$1"
+    local path="/sys/class/dmi/id/${name}"
+    local v
+    v="$(safe_cmd cat "$path")"
+    if [ -z "$v" ] && [ ! -r "$path" ] && has_cmd sudo; then
+        v="$(sudo -n cat "$path" 2>/dev/null || true)"
+    fi
+    printf '%s' "${v:-unknown}"
+}
+
+# Returns: serial@name@vendor@version
+collect_mainboard() {
+    printf '%s@%s@%s@%s' \
+        "$(read_dmi_field board_serial)" \
+        "$(read_dmi_field board_name)" \
+        "$(read_dmi_field board_vendor)" \
+        "$(read_dmi_field board_version)"
 }
 
 # Returns: model|cps|cps_threads|arch|sockets
@@ -516,6 +539,9 @@ main() {
 
     # Docker images -- not collectable yet, left blank
     csv_row "Docker Image" "unknown" "—"
+
+    # MainBoard -- format: SN@name@vendor@version
+    csv_row "MainBoard" "$(collect_mainboard)" "SN@name@vendor@version"
 
     # Collection date
     csv_row "Collect Date" "$(date '+%Y-%m-%d %H:%M:%S')" "—"

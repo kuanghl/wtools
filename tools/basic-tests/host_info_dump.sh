@@ -295,9 +295,17 @@ ascend_npu_chip() {
     v="$(ascend_dmi_field "Chip Name" | sort -u | paste -sd'/' -)"
     if [ -z "$v" ] && has_cmd npu-smi; then
         v="$(safe_cmd npu-smi info \
-            | awk -F'|' '/^\| *[0-9]+ +[0-9A-Za-z]/ {
-                n = split($2, p, /[ \t]+/); print p[n]
-            }' | sort -u | paste -sd'/' -)"
+            | awk -F'|' '
+                /Process id/ { exit }
+                {
+                    s = $2
+                    gsub(/^[ \t]+|[ \t]+$/, "", s)
+                    n = split(s, p, /[ \t]+/)
+                    if (n >= 2 && p[1] ~ /^[0-9]+$/ && p[2] ~ /[A-Za-z]/) print p[2]
+                }' | sort -u | paste -sd'/' -)"
+        if [ -n "$v" ] && [[ "$v" != Ascend* ]]; then
+            v="Ascend $v"
+        fi
     fi
     echo "$v"
 }
@@ -321,7 +329,15 @@ ascend_npu_count() {
     v="$(ascend_dmi_field "Card Quantity" | head -1)"
     if [ -z "$v" ] && has_cmd npu-smi; then
         v="$(safe_cmd npu-smi info \
-            | awk -F'|' '/^\| *[0-9]+ +[0-9A-Za-z]/ {n++} END {print n+0}')"
+            | awk -F'|' '
+                /Process id/ { exit }
+                {
+                    s = $2
+                    gsub(/^[ \t]+|[ \t]+$/, "", s)
+                    n = split(s, p, /[ \t]+/)
+                    if (n >= 2 && p[1] ~ /^[0-9]+$/ && p[2] ~ /[A-Za-z]/) c++
+                }
+                END { print c+0 }')"
     fi
     if [ -z "$v" ] || [ "$v" = "0" ]; then
         local from_lspci=0

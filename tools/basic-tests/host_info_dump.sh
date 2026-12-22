@@ -147,42 +147,76 @@ collect_disk() {
     echo "${result:-none detected}"
 }
 
-# Keep only connected physical NICs.
-#   Filter rules (order matters):
-#     1) Exclude loopback / virtual / container interfaces
-#     2) operstate must be up (links that are down are skipped)
-#     3) Then read carrier and confirm it is 1 (avoids the kernel reporting
-#        "Invalid argument" for carrier when the link is down)
-#     4) At least one IPv4 address must exist
+# Keep connected physical NICs, with a relaxed fallback for containers where
+# `ip -o link show` prints eth0@ifNN and/or carrier/ip sysfs is unavailable.
+#   Pass 1: skip loopback/virtual, require operstate=up, carrier=1 and IPv4.
+#   Pass 2: any non-loopback interface with an IPv4 address.
 #   Output format: iface@IP@MAC, multiple entries separated by semicolons
 collect_network() {
-    local result="" first=1 iface ip mac oper carrier
+    local result="" first=1 iface ip mac oper carrier d
+    local -a ifaces=()
+    local no_ip_mode=0 host_ips="" default_if=""
 
-    while IFS= read -r iface; do
-        # 1) Filter virtual/container/loopback interfaces
+    if has_cmd ip; then
+        while IFS= read -r iface; do
+            [ -n "$iface" ] && ifaces+=("$iface")
+        done < <(safe_cmd ip -o link show \
+            | awk -F': ' '{sub(/@.*/, "", $2); if ($2 != "" && !seen[$2]++) print $2}')
+    fi
+    if [ "${#ifaces[@]}" -eq 0 ]; then
+        for d in /sys/class/net/*; do
+            [ -e "$d" ] && ifaces+=("${d##*/}")
+        done
+    fi
+
+    # Pass 1: physical link checks
+    for iface in "${ifaces[@]}"; do
         case "$iface" in
             lo|docker*|veth*|br-*|virbr*|tun*|tap*|cni*|flannel*|cali*|kube*) continue ;;
         esac
-
-        # 2) Check operstate first to avoid carrier errors when link is down
         oper="$(cat "/sys/class/net/$iface/operstate" 2>/dev/null)"
         [ "$oper" = "up" ] || continue
-
-        # 3) Confirm carrier=1 (physical link really up)
         carrier="$(cat "/sys/class/net/$iface/carrier" 2>/dev/null)"
         [ "$carrier" = "1" ] || continue
-
-        # 4) At least one IPv4 address required
-        ip="$(safe_cmd ip -4 -o addr show dev "$iface" \
+        if has_cmd ip; then
+            ip="$(safe_cmd ip -4 -o addr show dev "$iface" \
                 | awk '{print $4}' | paste -sd ',' -)"
+        else
+            ip=""
+        fi
         [ -z "$ip" ] && continue
-
-        mac="$(safe_cmd ip link show "$iface" | awk '/link\/ether/ {print $2; exit}')"
-
+        mac="$(cat "/sys/class/net/$iface/address" 2>/dev/null)"
         [ "$first" = 1 ] || result+="; "
         result+="${iface}@${ip}@${mac:-none}"
         first=0
-    done < <(safe_cmd ip -o link show | awk -F': ' '$2 != "lo" {print $2}')
+    done
+
+    # Pass 2: container/virtual fallback
+    if [ -z "$result" ]; then
+        if ! has_cmd ip; then
+            no_ip_mode=1
+            host_ips="$(hostname -I 2>/dev/null | tr ' ' '\n' \
+                | grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}$' | paste -sd ',' -)"
+            default_if="$(safe_cmd awk '$2=="00000000" {print $1; exit}' /proc/net/route)"
+        fi
+        for iface in "${ifaces[@]}"; do
+            [ "$iface" = "lo" ] && continue
+            if [ "$no_ip_mode" -eq 1 ]; then
+                [ -n "$default_if" ] && [ "$iface" != "$default_if" ] && continue
+                ip="$host_ips"
+            else
+                ip="$(safe_cmd ip -4 -o addr show dev "$iface" \
+                    | awk '{print $4}' | paste -sd ',' -)"
+            fi
+            [ -z "$ip" ] && continue
+            mac="$(cat "/sys/class/net/$iface/address" 2>/dev/null)"
+            [ "$first" = 1 ] || result+="; "
+            result+="${iface}@${ip}@${mac:-none}"
+            first=0
+            [ "$no_ip_mode" -eq 1 ] && break
+        done
+    fi
+
     echo "${result:-none detected}"
 }
 
@@ -210,9 +244,35 @@ ascend_dmi_field() {
         }'
 }
 
-# Is an Ascend card present: PCI Vendor 19e5 + Device dXXX
+# Is an Ascend card present: PCI Vendor 19e5 + Device dXXX.
+# Fallbacks cover containers without lspci / host PCI sysfs: NPU device nodes,
+# sysfs PCI ids, npu-smi, ascend-dmi.
 ascend_detect() {
-    safe_cmd lspci -n -D | grep -qE '19e5:d[0-9a-f]{3}'
+    local vendor v dev d
+    if has_cmd lspci; then
+        safe_cmd lspci -n -D | grep -iE '19e5:d[0-9a-f]{3}' >/dev/null && return 0
+    fi
+    for vendor in /sys/bus/pci/devices/*/vendor; do
+        [ -r "$vendor" ] || continue
+        v="$(cat "$vendor" 2>/dev/null)"
+        [ "$v" = "0x19e5" ] || continue
+        dev="$(cat "${vendor%/vendor}/device" 2>/dev/null)"
+        case "$dev" in
+            0xd[0-9a-f][0-9a-f][0-9a-f]) return 0 ;;
+        esac
+    done
+    for d in /dev/davinci[0-9]*; do
+        [ -e "$d" ] && return 0
+    done
+    if has_cmd npu-smi && safe_cmd npu-smi info \
+        | grep -E '^\| *[0-9]+ +[0-9A-Za-z]' >/dev/null; then
+        return 0
+    fi
+    if has_cmd ascend-dmi && safe_cmd ascend-dmi -i -dt \
+        | grep -E '^[[:space:]]*(Type|Chip Name)[[:space:]]*:' >/dev/null; then
+        return 0
+    fi
+    return 1
 }
 
 # Board model, e.g. Atlas 300I A2
@@ -248,13 +308,22 @@ ascend_npu_memory() {
 
 # NPU count
 ascend_npu_count() {
-    local v
+    local v n=0 d
     v="$(ascend_dmi_field "Card Quantity" | head -1)"
     if [ -z "$v" ] && has_cmd npu-smi; then
         v="$(safe_cmd npu-smi info \
             | awk -F'|' '/^\| *[0-9]+ +[0-9A-Za-z]/ {n++} END {print n+0}')"
     fi
-    [ -z "$v" ] && v="$(safe_cmd lspci -n -D | grep -cE '19e5:d[0-9a-f]{3}')"
+    if [ -z "$v" ] || [ "$v" = "0" ]; then
+        for d in /dev/davinci[0-9]*; do
+            [ -e "$d" ] && n=$((n + 1))
+        done
+        if [ "$n" -gt 0 ]; then
+            v="$n"
+        elif has_cmd lspci; then
+            v="$(safe_cmd lspci -n -D | grep -icE '19e5:d[0-9a-f]{3}')"
+        fi
+    fi
     echo "$v"
 }
 
